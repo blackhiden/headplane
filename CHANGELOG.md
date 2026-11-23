@@ -1,8 +1,13 @@
 # Next
 
+# 1.0.17-4 (November 23, 2026)
+
 ## Changes
 
+- Synchronized with upstream Headplane main branch (commit `4d97ffd`), incorporating `oidc.manage_url`, HuJSON formatting and validation in the Access Control file editor, grants and auto approvers in the Rules editor, and the Go 1.27.3 and `ip-address` security updates while preserving all fork-specific features.
 - The merge-preservation guide now uses machine-checkable fork markers, and the existing fork check fails when a protected feature block or its required files are removed during an upstream merge.
+
+---
 
 # 1.0.17 (November 1, 2026)
 
