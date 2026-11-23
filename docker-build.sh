@@ -28,6 +28,9 @@ echo "--- Building from Source and Running ---"
 IMAGE_NAME="${BASE_NAME}:${APP_VERSION}"
 APP_COMMIT="$(git rev-parse --short HEAD)"
 BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+TARGETARCH=amd64
+TARGETOS=linux
+IMAGE_TAG=${APP_VERSION}
 
 echo "Building with the following info:"
 echo "  Version: ${APP_VERSION}"
@@ -42,6 +45,9 @@ echo "Building the Docker image..."
 docker build \
   -t ${IMAGE_NAME} \
   --build-arg APP_COMMIT="${APP_COMMIT}" \
+  --build-arg TARGETARCH="${TARGETARCH}" \
+  --build-arg TARGETOS="${TARGETOS}" \
+  --build-arg IMAGE_TAG="${IMAGE_TAG}" \
   --build-arg APP_VERSION="${APP_VERSION}" \
   --build-arg BUILD_DATE="${BUILD_DATE}" .
 docker tag ${IMAGE_NAME} "${BASE_NAME}:latest"
@@ -50,4 +56,3 @@ docker push "${BASE_NAME}:latest"
 echo "Starting the services..."
 echo "Build complete. Services are starting."
 echo "Run 'docker compose logs -f' to see the logs."
-
