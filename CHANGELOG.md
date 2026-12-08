@@ -1,4 +1,4 @@
-# Next
+# 1.0.19 (December 8, 2026)
 
 ## Changes
 
