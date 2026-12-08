@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { createContext } from "react-router";
+import { createContext, RouterContextProvider } from "react-router";
 
 import log from "~/utils/log";
 
@@ -16,6 +16,7 @@ import { createLiveStore, nodesResource, usersResource } from "./headscale/live-
 import { type AgentManager, createAgentManager } from "./hp-agent";
 import { createOidcService, type OidcService } from "./oidc/provider";
 import { createAuthService, type Principal } from "./web/auth";
+import { createJwtAuthService, type JwtAuthService } from "./web/jwt-auth";
 
 export type AppContext = Awaited<ReturnType<typeof createAppContext>>;
 export const agentsContext = createContext<AppContext["agents"]>();
@@ -29,6 +30,7 @@ export const headscaleConfigContext = createContext<AppContext["hs"]>();
 export const headscaleLiveStoreContext = createContext<AppContext["hsLive"]>();
 export const integrationContext = createContext<AppContext["integration"]>();
 export const localAdminContext = createContext<AppContext["localAdmin"]>();
+export const jwtAuthContext = createContext<AppContext["jwtAuth"]>();
 export const oidcContext = createContext<AppContext["oidc"]>();
 export const requestApiContext = createContext<AppContext["apiForRequest"]>();
 
@@ -51,13 +53,17 @@ export async function createAppContext(config: HeadplaneConfig) {
     db,
   );
 
-  // Build local admin first so we can disable proxy auth if needed
+  // Build local admin first so mutually exclusive authentication modes cannot be combined.
   const localAdmin = buildLocalAdmin(config);
-
+  const jwtAuth = buildJwtAuth(config, headscaleApiKey);
   const proxyAuthConfig = buildProxyAuthConfig(config, localAdmin);
+
   const auth = createAuthService({
     secret: config.server.cookie_secret,
     headscaleApiKey,
+    jwtAuth: jwtAuth
+      ? { service: jwtAuth, defaultRole: config.server.jwt_auth?.default_role }
+      : undefined,
     proxyAuth: proxyAuthConfig
       ? {
           enabled: proxyAuthConfig.enabled,
@@ -124,6 +130,7 @@ export async function createAppContext(config: HeadplaneConfig) {
     config,
     db,
     audit,
+    jwtAuth,
     headscale,
     headscaleApiKey,
     agents,
@@ -150,6 +157,48 @@ function buildLocalAdmin(config: HeadplaneConfig): Feature<LocalAdminService> {
       passwordHash: config.user.password,
     }),
   );
+}
+
+export function buildJwtAuth(
+  config: HeadplaneConfig,
+  headscaleApiKey: string | undefined,
+): JwtAuthService | undefined {
+  const jwtAuth = config.server.jwt_auth;
+  if (!jwtAuth?.enabled) {
+    return;
+  }
+
+  if (!headscaleApiKey) {
+    throw new Error("server.jwt_auth requires headscale.api_key to be configured");
+  }
+
+  return createJwtAuthService({
+    header: jwtAuth.header,
+    issuer: jwtAuth.issuer,
+    jwksEndpoint: jwtAuth.jwks_endpoint,
+    audience: jwtAuth.audience,
+    algorithms: jwtAuth.algorithms,
+    logoutUrl: jwtAuth.logout_url,
+  });
+}
+
+export function createRouterContext(ctx: AppContext) {
+  const context = new RouterContextProvider();
+  context.set(agentsContext, ctx.agents);
+  context.set(appConfigContext, ctx.config);
+  context.set(auditContext, ctx.audit);
+  context.set(authContext, ctx.auth);
+  context.set(dbContext, ctx.db);
+  context.set(jwtAuthContext, ctx.jwtAuth);
+  context.set(headscaleContext, ctx.headscale);
+  context.set(headscaleApiKeyContext, ctx.headscaleApiKey);
+  context.set(headscaleConfigContext, ctx.hs);
+  context.set(headscaleLiveStoreContext, ctx.hsLive);
+  context.set(integrationContext, ctx.integration);
+  context.set(localAdminContext, ctx.localAdmin);
+  context.set(oidcContext, ctx.oidc);
+  context.set(requestApiContext, ctx.apiForRequest);
+  return context;
 }
 
 function buildOidc(
