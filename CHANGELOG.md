@@ -1,3 +1,9 @@
+# Next
+
+## Fixes
+
+- Fixed the sign-in page returning a server error when JWT authentication is not configured. The production request context now includes the optional JWT-auth context.
+
 # 1.0.19 (December 8, 2026)
 
 ## Changes

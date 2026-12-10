@@ -13,7 +13,6 @@ import { exit, versions } from "node:process";
 
 import { createRequestListener } from "@react-router/node";
 import type { ServerBuild } from "react-router";
-import { RouterContextProvider } from "react-router";
 import * as build from "virtual:react-router/server-build";
 
 import log from "~/utils/log";
@@ -21,22 +20,7 @@ import log from "~/utils/log";
 import type { HeadplaneConfig } from "./config/config-schema";
 import { ConfigError } from "./config/error";
 import { loadConfig } from "./config/load";
-import {
-  agentsContext,
-  appConfigContext,
-  auditContext,
-  authContext,
-  createAppContext,
-  dbContext,
-  headscaleApiKeyContext,
-  headscaleConfigContext,
-  headscaleContext,
-  headscaleLiveStoreContext,
-  integrationContext,
-  localAdminContext,
-  oidcContext,
-  requestApiContext,
-} from "./context";
+import { createAppContext, createLoadContext } from "./context";
 
 log.info("server", "Running Node.js %s", versions.node);
 
@@ -78,23 +62,7 @@ export async function dispose(): Promise<void> {
 // translation — better than doing it in the OIDC client because it
 // applies to all requests, not just OIDC ones.
 function getLoadContext(request: Request, client: ClientAddress) {
-  ctx.auth.registerRequestClientAddress(request, client.address);
-
-  const routerContext = new RouterContextProvider();
-  routerContext.set(agentsContext, ctx.agents);
-  routerContext.set(appConfigContext, ctx.config);
-  routerContext.set(auditContext, ctx.audit);
-  routerContext.set(authContext, ctx.auth);
-  routerContext.set(dbContext, ctx.db);
-  routerContext.set(headscaleContext, ctx.headscale);
-  routerContext.set(headscaleApiKeyContext, ctx.headscaleApiKey);
-  routerContext.set(headscaleConfigContext, ctx.hs);
-  routerContext.set(headscaleLiveStoreContext, ctx.hsLive);
-  routerContext.set(integrationContext, ctx.integration);
-  routerContext.set(localAdminContext, ctx.localAdmin);
-  routerContext.set(oidcContext, ctx.oidc);
-  routerContext.set(requestApiContext, ctx.apiForRequest);
-  return routerContext;
+  return createLoadContext(ctx, request, client.address);
 }
 
 interface ClientAddress {

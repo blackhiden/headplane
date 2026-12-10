@@ -201,6 +201,11 @@ export function createRouterContext(ctx: AppContext) {
   return context;
 }
 
+export function createLoadContext(ctx: AppContext, request: Request, clientAddress?: string) {
+  ctx.auth.registerRequestClientAddress(request, clientAddress);
+  return createRouterContext(ctx);
+}
+
 function buildOidc(
   config: HeadplaneConfig,
   headscaleApiKey: string | undefined,

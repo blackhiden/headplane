@@ -28,7 +28,8 @@ There are two SSR entries; both are picked up by Vite via `vite.config.ts`.
 ### `app.ts` — the application module
 
 Loads config → builds the application context (via [`context.ts`](./context.ts))
-→ seeds React Router's `RouterContextProvider` with the named service contexts
+→ calls `createLoadContext` for each request to register the client address and
+seed React Router's `RouterContextProvider` through the shared context builder
 → exports the React Router `RequestListener` as `default`, plus the resolved
 `config` as a named export.
 
