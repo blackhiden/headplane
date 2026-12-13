@@ -110,11 +110,23 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       .map(({ user, error }) => ({ error, user }));
   }
 
+  // Whether a key has expired is decided here, on the server's clock. Headscale
+  // stamps an expired key with its own time, so a browser clock even a second
+  // behind would still list a key it just expired as active.
+  const now = Date.now();
+  const listed = keys.map(({ user, preAuthKeys }) => ({
+    user,
+    preAuthKeys: preAuthKeys.map((key) => ({
+      ...key,
+      expired: new Date(key.expiration).getTime() <= now,
+    })),
+  }));
+
   return {
     access: canGenerateAny || canGenerateOwn,
     currentHeadscaleUserId: isUserPrincipal(principal) ? principal.user.headscaleUserId : undefined,
     currentSubject: isUserPrincipal(principal) ? principal.user.subject : undefined,
-    keys,
+    keys: listed,
     missing,
     selfServiceOnly: !canGenerateAny && canGenerateOwn,
     url: config.headscale.public_url ?? config.headscale.url,
@@ -142,7 +154,6 @@ export default function Page({
   const isDisabled = !access || keys.flatMap(({ preAuthKeys }) => preAuthKeys).length === 0;
 
   const filteredKeys = useMemo(() => {
-    const now = new Date();
     return keys
       .filter(({ user }) => {
         if (selectedUser === "__headplane_all") {
@@ -169,7 +180,6 @@ export default function Page({
           return key.reusable;
         }
 
-        const expiry = new Date(key.expiration);
         if (status === "expired") {
           // Expired keys are either used or expired
           // BUT only used if they are not reusable
@@ -177,12 +187,12 @@ export default function Page({
             return true;
           }
 
-          return expiry < now;
+          return key.expired;
         }
 
         if (status === "active") {
           // Active keys are either not expired or reusable
-          if (expiry < now) {
+          if (key.expired) {
             return false;
           }
 
@@ -248,7 +258,7 @@ export default function Page({
           items={[
             { value: "__headplane_all", label: "All" },
             ...keys
-              .filter((k): k is { user: User; preAuthKeys: PreAuthKey[] } => k.user !== null)
+              .filter((k): k is (typeof keys)[number] & { user: User } => k.user !== null)
               .map(({ user }) => ({ value: user.id, label: getUserDisplayName(user) })),
             ...(keys.some(({ user }) => user === null)
               ? [{ value: "__headplane_tag_only", label: "Tag Only" }]

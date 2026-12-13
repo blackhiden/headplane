@@ -38,7 +38,7 @@ function qrRegistrationPayload(authId: string, serverUrl: string, expiresAt: str
 }
 
 function actionContext(api: Awaited<ReturnType<typeof getRuntimeClient>>) {
-  const auth = { can: vi.fn(() => true), canManageNode: vi.fn(() => true) };
+  const auth = { can: vi.fn(() => true), nodeAccess: vi.fn(() => "full") };
   const liveStore = { refresh: vi.fn() };
   const audit = { record: vi.fn().mockResolvedValue(undefined), list: vi.fn() };
   const principal: Principal = {

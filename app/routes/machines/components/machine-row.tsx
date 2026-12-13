@@ -1,4 +1,4 @@
-import { ChevronDown, Copy } from "lucide-react";
+import { ArrowUp, ChevronDown, Copy } from "lucide-react";
 import { useMemo } from "react";
 
 import Chip from "~/components/chip";
@@ -10,6 +10,8 @@ import { ExpiryTag } from "~/components/tags/Expiry";
 import { HeadplaneAgentTag } from "~/components/tags/HeadplaneAgent";
 import { SubnetTag } from "~/components/tags/Subnet";
 import { TailscaleSSHTag } from "~/components/tags/TailscaleSSH";
+import Tooltip from "~/components/tooltip";
+import type { NodeAccess } from "~/server/web/auth";
 import type { User } from "~/types";
 import cn from "~/utils/cn";
 import { copyToClipboard } from "~/utils/copy";
@@ -25,8 +27,9 @@ interface Props {
   node: PopulatedNode;
   users: User[];
   isAgent?: boolean;
+  latestVersion?: string;
   magic?: string;
-  isDisabled?: boolean;
+  access: NodeAccess;
   existingTags?: string[];
   policyTags?: string[];
   supportsNodeOwnerChange: boolean;
@@ -39,8 +42,9 @@ export default function MachineRow({
   node,
   users,
   isAgent,
+  latestVersion,
   magic,
-  isDisabled,
+  access,
   existingTags,
   policyTags,
   supportsNodeOwnerChange,
@@ -127,7 +131,20 @@ export default function MachineRow({
         <td className="py-2">
           {node.hostInfo !== undefined ? (
             <>
-              <p className="leading-snug">{hinfo.getTSVersion(node.hostInfo)}</p>
+              <p className="flex items-center gap-x-1 leading-snug">
+                {hinfo.getTSVersion(node.hostInfo)}
+                {latestVersion && hinfo.isUpdateAvailable(node.hostInfo, latestVersion) ? (
+                  <Tooltip content={`Tailscale ${latestVersion} is available.`}>
+                    <span className="bg-warn-subtle text-warn inline-flex size-4 items-center justify-center rounded-full">
+                      <ArrowUp
+                        aria-label="Update available"
+                        className="size-3"
+                        strokeWidth={2.75}
+                      />
+                    </span>
+                  </Tooltip>
+                ) : undefined}
+              </p>
               <p className="max-w-48 truncate text-sm opacity-50">
                 {hinfo.getOSInfo(node.hostInfo)}
               </p>
@@ -158,7 +175,7 @@ export default function MachineRow({
         <MenuOptions
           existingTags={existingTags}
           policyTags={policyTags}
-          isDisabled={isDisabled}
+          access={access}
           magic={magic}
           node={node}
           users={users}

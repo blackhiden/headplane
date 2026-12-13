@@ -36,7 +36,7 @@ function createContext({
     get: (context: unknown) => {
       if (context === auditContext) return { record };
       if (context === authContext) {
-        return { can: () => true, canManageNode: () => true };
+        return { can: () => true, nodeAccess: () => "full" };
       }
       if (context === headscaleLiveStoreContext) return { refresh };
       if (context === requestApiContext) {
