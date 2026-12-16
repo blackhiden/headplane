@@ -2,14 +2,12 @@ import { AlertDialog as BaseAlertDialog } from "@base-ui/react/alert-dialog";
 import React, { cloneElement, useEffect, useRef } from "react";
 import { Form, type HTMLFormMethod } from "react-router";
 
-import Button, { type ButtonProps } from "~/components/button";
+import Button from "~/components/button";
 import cn from "~/utils/cn";
 import { useLiveData } from "~/utils/live-data";
 
 export interface DialogProps {
-  children:
-    | [React.ReactElement<ButtonProps>, React.ReactElement<DialogPanelProps>]
-    | React.ReactElement<DialogPanelProps>;
+  children: React.ReactNode;
   isOpen?: boolean;
   open?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
@@ -30,41 +28,13 @@ function Dialog(props: DialogProps) {
     }
   }, [actualOpen]);
 
-  if (trigger) {
-    return (
-      <BaseAlertDialog.Root
-        open={actualOpen}
-        onOpenChange={(newOpen) => onOpenChange?.(newOpen)}
-        onOpenChangeComplete={(newOpen) => onOpenChangeComplete?.(newOpen)}
-      >
-        <BaseAlertDialog.Trigger render={cloneElement(trigger)} />
-        <DialogOverlay>
-          {Array.isArray(props.children) ? props.children[1] : props.children}
-        </DialogOverlay>
-      </BaseAlertDialog.Root>
-    );
-  }
-
-  if (Array.isArray(props.children)) {
-    const [button, panel] = props.children;
-    return (
-      <BaseAlertDialog.Root
-        open={actualOpen}
-        onOpenChange={(newOpen) => onOpenChange?.(newOpen)}
-        onOpenChangeComplete={(newOpen) => onOpenChangeComplete?.(newOpen)}
-      >
-        <BaseAlertDialog.Trigger render={cloneElement(button)} />
-        <DialogOverlay>{panel}</DialogOverlay>
-      </BaseAlertDialog.Root>
-    );
-  }
-
   return (
     <BaseAlertDialog.Root
       open={actualOpen}
       onOpenChange={(newOpen) => onOpenChange?.(newOpen)}
       onOpenChangeComplete={(newOpen) => onOpenChangeComplete?.(newOpen)}
     >
+      {trigger && <BaseAlertDialog.Trigger render={cloneElement(trigger)} />}
       <DialogOverlay>{props.children}</DialogOverlay>
     </BaseAlertDialog.Root>
   );
@@ -83,56 +53,43 @@ function Panel(props: DialogPanelProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
 
   return (
-    <AlertDialog.Popup
-      className={cn(
-        "flex w-full max-w-lg flex-col rounded-xl p-4",
-        "max-h-[90dvh]",
-        "outline-hidden",
-        "bg-surface",
-        "border border-line",
-        "shadow-overlay",
-        "transition-all duration-150 ease-out",
-        "data-[starting-style]:opacity-0 data-[starting-style]:scale-95",
-      )}
-    >
-      <Form
-        method={method ?? "POST"}
-        className="flex min-h-0 flex-1 flex-col"
-        onSubmit={(event) => {
-          if (onSubmit) {
-            onSubmit(event);
-          }
+    <Form
+      method={method ?? "POST"}
+      className="flex min-h-0 flex-1 flex-col"
+      onSubmit={(event) => {
+        if (onSubmit) {
+          onSubmit(event);
+        }
 
-          if (!event.defaultPrevented) {
-            closeRef.current?.click();
-          }
-        }}
-      >
-        {/* px-1 -mx-1 gives focus rings on inputs/buttons room to render
-            without being clipped by overflow-y-auto (which implicitly forces
-            overflow-x: auto per CSS spec). */}
-        <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1">
-          {children}
-        </div>
-        <div className="mt-5 flex shrink-0 justify-end gap-3">
-          {variant === "unactionable" ? (
-            <AlertDialog.Close render={<Button>Close</Button>} />
-          ) : (
-            <>
-              <AlertDialog.Close render={<Button>Cancel</Button>} />
-              <AlertDialog.Close ref={closeRef} className="hidden" aria-hidden tabIndex={-1} />
-              <Button
-                disabled={isDisabled}
-                type="submit"
-                variant={variant === "destructive" ? "danger" : "heavy"}
-              >
-                Confirm
-              </Button>
-            </>
-          )}
-        </div>
-      </Form>
-    </AlertDialog.Popup>
+        if (!event.defaultPrevented) {
+          closeRef.current?.click();
+        }
+      }}
+    >
+      {/* px-1 -mx-1 gives focus rings on inputs/buttons room to render
+          without being clipped by overflow-y-auto (which implicitly forces
+          overflow-x: auto per CSS spec). */}
+      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1">
+        {children}
+      </div>
+      <div className="mt-5 flex shrink-0 justify-end gap-3">
+        {variant === "unactionable" ? (
+          <AlertDialog.Close render={<Button>Close</Button>} />
+        ) : (
+          <>
+            <AlertDialog.Close render={<Button>Cancel</Button>} />
+            <AlertDialog.Close ref={closeRef} className="hidden" aria-hidden tabIndex={-1} />
+            <Button
+              disabled={isDisabled}
+              type="submit"
+              variant={variant === "destructive" ? "danger" : "heavy"}
+            >
+              Confirm
+            </Button>
+          </>
+        )}
+      </div>
+    </Form>
   );
 }
 
@@ -152,7 +109,22 @@ function DialogOverlay({ children }: { children: React.ReactNode }) {
           "flex items-center justify-center p-4",
         )}
       >
-        {children}
+        {/* The popup is the card every dialog renders into, so callers only
+            provide content and can't accidentally end up with a bare overlay. */}
+        <BaseAlertDialog.Popup
+          className={cn(
+            "flex w-full max-w-lg flex-col gap-4 rounded-xl p-4",
+            "max-h-[90dvh]",
+            "outline-hidden",
+            "bg-surface",
+            "border border-line",
+            "shadow-overlay",
+            "transition-all duration-150 ease-out",
+            "data-[starting-style]:opacity-0 data-[starting-style]:scale-95",
+          )}
+        >
+          {children}
+        </BaseAlertDialog.Popup>
       </div>
     </BaseAlertDialog.Portal>
   );

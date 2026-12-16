@@ -18,7 +18,7 @@ import {
   requestApiContext,
 } from "~/server/context";
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
-import { isUserPrincipal } from "~/server/web/auth";
+import { latestTailscaleVersion } from "~/server/tailscale-release";
 import { Capabilities } from "~/server/web/roles";
 import cn from "~/utils/cn";
 import { formatOS } from "~/utils/host-info";
@@ -106,8 +106,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           nodeKey: agents?.agentNodeKey(),
         }
       : undefined,
-    headscaleUserId: isUserPrincipal(principal) ? principal.user.headscaleUserId : undefined,
+    access: Object.fromEntries(nodes.map((node) => [node.id, auth.nodeAccess(principal, node)])),
     existingTags: sortAssignableTags(nodes, policy),
+    latestVersion: agents ? latestTailscaleVersion() : undefined,
     // `undefined` keeps the tag dialog from flagging every tag as undeclared.
     policyTags: extractTagOwnerTags(policy),
     magic,
@@ -607,13 +608,10 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                       ? node.nodeKey === loaderData.agent.nodeKey
                       : undefined
                   }
-                  isDisabled={
-                    loaderData.writable
-                      ? false // If the user has write permissions, they can edit all machines
-                      : node.user?.id !== loaderData.headscaleUserId
-                  }
+                  access={loaderData.access[node.id] ?? "none"}
                   isSelected={selectedIds.has(node.id)}
                   key={node.id}
+                  latestVersion={loaderData.latestVersion}
                   magic={loaderData.magic}
                   node={node}
                   onToggleSelect={toggleSelect}

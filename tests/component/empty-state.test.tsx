@@ -68,7 +68,7 @@ describe("EmptyState", () => {
 
     const iconContainer = container.querySelector('[aria-hidden="true"]');
     expect(iconContainer).toBeInTheDocument();
-    expect(iconContainer).toHaveClass("text-red-600");
+    expect(iconContainer).toHaveClass("text-bad");
   });
 
   it("renders filtered variant", () => {
@@ -102,6 +102,6 @@ describe("EmptyState", () => {
 
     // The button should have the danger variant classes
     const button = screen.getByRole("button", { name: "Primary" });
-    expect(button).toHaveClass("bg-red-600");
+    expect(button).toHaveClass("bg-danger");
   });
 });

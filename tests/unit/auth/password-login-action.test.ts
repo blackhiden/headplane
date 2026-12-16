@@ -1,6 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
 
-import { authContext, headscaleContext, localAdminContext } from "~/server/context";
+import {
+  appConfigContext,
+  authContext,
+  headscaleContext,
+  localAdminContext,
+  oidcContext,
+} from "~/server/context";
 
 function passwordRequest(username: string, password: string): Request {
   const formData = new FormData();
@@ -22,10 +28,12 @@ function createContext({
   return {
     get(context: unknown) {
       if (context === authContext) return auth;
+      if (context === appConfigContext) return { oidc: undefined };
       if (context === headscaleContext) return {};
       if (context === localAdminContext) {
         return localAdmin ?? { state: "disabled" as const, reason: "Not configured" };
       }
+      if (context === oidcContext) return { state: "disabled" as const, reason: "Not configured" };
       return undefined;
     },
   };

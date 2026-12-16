@@ -48,7 +48,7 @@ export async function routesAction({ request, context }: Route.ActionArgs) {
     });
   }
 
-  if (!auth.canManageNode(principal, node)) {
+  if (auth.nodeAccess(principal, node) === "none") {
     throw data("You do not have permission to act on this machine", {
       status: 403,
     });

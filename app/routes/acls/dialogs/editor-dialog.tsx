@@ -33,17 +33,21 @@ export default function EditorDialog({
 }: EditorDialogProps) {
   return (
     <Dialog onOpenChange={setIsOpen} open={isOpen}>
-      <DialogTitle>{title}</DialogTitle>
-      <DialogDescription>{description}</DialogDescription>
+      <div className="flex flex-col gap-1">
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{description}</DialogDescription>
+      </div>
       <form
-        className="flex flex-col gap-4"
+        className="flex min-h-0 flex-1 flex-col"
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
           setIsOpen(false);
         }}
       >
-        {children}
+        <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1">
+          {children}
+        </div>
         <DialogActions>
           <DialogClose render={<Button>Cancel</Button>} />
           <Button disabled={isDisabled} type="submit" variant="primary">
