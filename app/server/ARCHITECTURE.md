@@ -24,10 +24,11 @@ typed by an interface, such as `createOidcService` in `oidc/provider.ts`,
 ## Wiring
 
 `createAppContext` in `context.ts` builds every service once at startup from
-the config alone. `createRouterContext` seeds a named React Router context for
-each, `app.ts` calls it for every request, and routes read them with
-`context.get(authContext)` and so on. Tests build the context the same way, so
-there's nothing to override.
+the config alone. For each request, `createLoadContext` registers the client
+address and calls `createRouterContext` to seed every named React Router
+context, including optional services that are disabled. The production listener
+uses `createLoadContext`; the test harness uses `createRouterContext` directly.
+Routes read services with `context.get(authContext)` and so on.
 
 A service that can be switched off is a `Feature<T>` (`feature.ts`): either
 `enabled` with the service, or `disabled` with a reason the UI can show, as
