@@ -4,6 +4,13 @@
 
 - Synchronized with upstream Headplane main branch (commit `b02f234`), incorporating the agent peer/private-CA fix, the node-owner and key-tag permission fixes, server-side auth key expiry, the live-events 401 fix, read-only DNS config editing, and the Quadlet restart fix while preserving all fork-specific features.
 
+## Fixes
+
+- Dialogs open in a card again instead of spilling their title, fields and
+  buttons over the page. This affected every dialog built on the shared action
+  dialog, including creating and deleting users and keys, plus the ACL rule
+  editor and the machine routes dialog.
+
 # 1.0.19 (December 8, 2026)
 
 ## Changes

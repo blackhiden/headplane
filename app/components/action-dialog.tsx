@@ -96,27 +96,33 @@ export default function ActionDialog({
     >
       {result?.ok && success ? (
         <>
-          {success(result.data ?? {})}
+          <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1">
+            {success(result.data ?? {})}
+          </div>
           <DialogActions>
             <DialogClose render={<Button>Done</Button>} />
           </DialogActions>
         </>
       ) : (
         <>
-          <DialogTitle>{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
+          <div className="flex flex-col gap-1">
+            <DialogTitle>{title}</DialogTitle>
+            {description && <DialogDescription>{description}</DialogDescription>}
+          </div>
           <Form
-            className="flex flex-col gap-4"
+            className="flex min-h-0 flex-1 flex-col"
             errors={errors}
             render={<fetcher.Form action={action} method="post" />}
             validationMode="onBlur"
           >
-            <input name="intent" type="hidden" value={intent} />
-            {Object.entries(fields ?? {}).map(([name, value]) => (
-              <input key={name} name={name} type="hidden" value={value} />
-            ))}
-            {children}
-            {errors?.form && <Callout variant="error">{errors.form}</Callout>}
+            <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1">
+              <input name="intent" type="hidden" value={intent} />
+              {Object.entries(fields ?? {}).map(([name, value]) => (
+                <input key={name} name={name} type="hidden" value={value} />
+              ))}
+              {children}
+              {errors?.form && <Callout variant="error">{errors.form}</Callout>}
+            </div>
             <DialogActions>
               <DialogClose disabled={isPending} render={<Button>Cancel</Button>} />
               <Button

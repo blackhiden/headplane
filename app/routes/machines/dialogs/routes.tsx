@@ -37,68 +37,70 @@ export default function Routes({ node, isOpen, setIsOpen }: RoutesProps) {
   return (
     <Dialog onOpenChange={setIsOpen} open={isOpen}>
       <DialogTitle>Routes for {node.givenName}</DialogTitle>
-      <section className="flex flex-col gap-2">
-        <h3 className="font-medium">Subnet routes</h3>
-        <p className="text-muted">
-          Reach devices that can&apos;t run Tailscale through IP ranges this machine advertises.{" "}
-          <Link external styled to="https://tailscale.com/kb/1019/subnets">
-            Docs
-          </Link>
-        </p>
-        {subnets.length === 0 ? (
-          <p className="text-muted py-2.5 text-sm">
-            This machine doesn&apos;t advertise any routes
+      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1">
+        <section className="flex flex-col gap-2">
+          <h3 className="font-medium">Subnet routes</h3>
+          <p className="text-muted">
+            Reach devices that can&apos;t run Tailscale through IP ranges this machine advertises.{" "}
+            <Link external styled to="https://tailscale.com/kb/1019/subnets">
+              Docs
+            </Link>
           </p>
-        ) : (
-          <RowList>
-            {subnets.map((route) => (
+          {subnets.length === 0 ? (
+            <p className="text-muted py-2.5 text-sm">
+              This machine doesn&apos;t advertise any routes
+            </p>
+          ) : (
+            <RowList>
+              {subnets.map((route) => (
+                <Row
+                  action={
+                    <Switch
+                      defaultChecked={node.approvedRoutes.includes(route)}
+                      label={`Approve ${route}`}
+                      onCheckedChange={(checked) => submit([route], checked)}
+                    />
+                  }
+                  key={route}
+                >
+                  <span className="font-mono text-xs break-all">{route}</span>
+                </Row>
+              ))}
+            </RowList>
+          )}
+        </section>
+        <section className="flex flex-col gap-2">
+          <h3 className="font-medium">Exit node</h3>
+          <p className="text-muted">
+            Let devices send their internet traffic through this machine.{" "}
+            <Link external styled to="https://tailscale.com/kb/1103/exit-nodes">
+              Docs
+            </Link>
+          </p>
+          {node.customRouting.exitRoutes.length === 0 ? (
+            <p className="text-muted py-2.5 text-sm">
+              This machine isn&apos;t advertised as an exit node
+            </p>
+          ) : (
+            <RowList>
               <Row
                 action={
                   <Switch
-                    defaultChecked={node.approvedRoutes.includes(route)}
-                    label={`Approve ${route}`}
-                    onCheckedChange={(checked) => submit([route], checked)}
+                    defaultChecked={node.customRouting.exitApproved}
+                    label="Use as exit node"
+                    onCheckedChange={(checked) => submit(node.customRouting.exitRoutes, checked)}
                   />
                 }
-                key={route}
               >
-                <span className="font-mono text-xs break-all">{route}</span>
+                Use as exit node
               </Row>
-            ))}
-          </RowList>
+            </RowList>
+          )}
+        </section>
+        {fetcher.data?.ok === false && (
+          <Callout variant="error">{fetcher.data.errors.form ?? "Couldn't update routes."}</Callout>
         )}
-      </section>
-      <section className="flex flex-col gap-2">
-        <h3 className="font-medium">Exit node</h3>
-        <p className="text-muted">
-          Let devices send their internet traffic through this machine.{" "}
-          <Link external styled to="https://tailscale.com/kb/1103/exit-nodes">
-            Docs
-          </Link>
-        </p>
-        {node.customRouting.exitRoutes.length === 0 ? (
-          <p className="text-muted py-2.5 text-sm">
-            This machine isn&apos;t advertised as an exit node
-          </p>
-        ) : (
-          <RowList>
-            <Row
-              action={
-                <Switch
-                  defaultChecked={node.customRouting.exitApproved}
-                  label="Use as exit node"
-                  onCheckedChange={(checked) => submit(node.customRouting.exitRoutes, checked)}
-                />
-              }
-            >
-              Use as exit node
-            </Row>
-          </RowList>
-        )}
-      </section>
-      {fetcher.data?.ok === false && (
-        <Callout variant="error">{fetcher.data.errors.form ?? "Couldn't update routes."}</Callout>
-      )}
+      </div>
       <DialogActions>
         <DialogClose render={<Button>Done</Button>} />
       </DialogActions>
