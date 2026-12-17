@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { useCallback, useEffect, useMemo, useState } from "react";
+
 import Callout from "~/components/callout";
 import EmptyState from "~/components/empty-state";
 import Link from "~/components/link";
@@ -23,6 +25,7 @@ import log from "~/utils/log";
 import { getUserDisplayName } from "~/utils/user";
 
 import type { Route } from "./+types/overview";
+import BulkActions, { type BulkUserTarget } from "./components/bulk-actions";
 import HeadplaneUserRow from "./components/headplane-user-row";
 import HeadscaleUserRow from "./components/headscale-user-row";
 import CreateUser from "./dialogs/create-user";
@@ -193,6 +196,93 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export const action = userAction;
 
 export default function Page({ loaderData }: Route.ComponentProps) {
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  const headplaneSelectableIds = useMemo(
+    () =>
+      loaderData.headplaneUsers.flatMap((user) =>
+        user.linkedHeadscaleUser ? [user.linkedHeadscaleUser.id] : [],
+      ),
+    [loaderData.headplaneUsers],
+  );
+  const unlinkedSelectableIds = useMemo(
+    () => loaderData.unlinkedHeadscaleUsers.map((user) => user.id),
+    [loaderData.unlinkedHeadscaleUsers],
+  );
+  const availableIds = useMemo(
+    () => [...headplaneSelectableIds, ...unlinkedSelectableIds],
+    [headplaneSelectableIds, unlinkedSelectableIds],
+  );
+  const selectableUsers = useMemo(() => {
+    const linked: BulkUserTarget[] = loaderData.headplaneUsers.flatMap((user) =>
+      user.linkedHeadscaleUser
+        ? [
+            {
+              id: user.linkedHeadscaleUser.id,
+              name:
+                user.linkedHeadscaleUser.displayName ||
+                user.linkedHeadscaleUser.name ||
+                user.linkedHeadscaleUser.id,
+              machineCount: user.machines.length,
+              disabled: user.linkedHeadscaleUser.disabled ?? false,
+            },
+          ]
+        : [],
+    );
+    const unlinked: BulkUserTarget[] = loaderData.unlinkedHeadscaleUsers.map((user) => ({
+      id: user.id,
+      name: user.displayName || user.name || user.id,
+      machineCount: user.machines.length,
+      disabled: user.disabled ?? false,
+    }));
+    return [...linked, ...unlinked];
+  }, [loaderData.headplaneUsers, loaderData.unlinkedHeadscaleUsers]);
+
+  const selectedUsers = useMemo(
+    () => selectableUsers.filter((user) => selectedIds.has(user.id)),
+    [selectableUsers, selectedIds],
+  );
+
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAll = useCallback((ids: string[]) => {
+    setSelectedIds((prev) => {
+      const allSelected = ids.length > 0 && ids.every((id) => prev.has(id));
+      const next = new Set(prev);
+      for (const id of ids) {
+        if (allSelected) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+  }, []);
+
+  // Removed users drop out of the list; don't keep them selected.
+  useEffect(() => {
+    const visible = new Set(availableIds);
+    setSelectedIds((prev) => {
+      const next = new Set([...prev].filter((id) => visible.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [availableIds]);
+
   return (
     <>
       <PageHeader
@@ -226,6 +316,12 @@ export default function Page({ loaderData }: Route.ComponentProps) {
         </Callout>
       )}
 
+      <BulkActions
+        onClear={clearSelection}
+        selectedUsers={selectedUsers}
+        writable={loaderData.writable}
+      />
+
       <section>
         <h2 className="mb-3 text-lg font-medium">Headplane Users</h2>
         {loaderData.headplaneUsers.length === 0 ? (
@@ -239,6 +335,19 @@ export default function Page({ loaderData }: Route.ComponentProps) {
             <table className="w-full min-w-[640px] table-auto rounded-lg">
               <thead className="text-muted">
                 <tr className="px-0.5 text-left">
+                  <th className="w-10 pb-2">
+                    <input
+                      aria-label="Select all Headplane users"
+                      checked={
+                        headplaneSelectableIds.length > 0 &&
+                        headplaneSelectableIds.every((id) => selectedIds.has(id))
+                      }
+                      className="border-line-strong text-accent focus:ring-accent/40 dark:bg-surface h-4 w-4 cursor-pointer rounded"
+                      disabled={headplaneSelectableIds.length === 0}
+                      onChange={() => toggleSelectAll(headplaneSelectableIds)}
+                      type="checkbox"
+                    />
+                  </th>
                   <th className="pb-2 text-xs font-bold uppercase">User</th>
                   <th className="pb-2 text-xs font-bold uppercase">Role</th>
                   <th className="pb-2 text-xs font-bold uppercase">Last Login</th>
@@ -252,10 +361,16 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                 {loaderData.headplaneUsers.map((user) => (
                   <HeadplaneUserRow
                     canEditGroups={loaderData.canEditGroups}
+                    isSelected={
+                      user.linkedHeadscaleUser
+                        ? selectedIds.has(user.linkedHeadscaleUser.id)
+                        : false
+                    }
                     isSelf={user.id === loaderData.currentUserId}
                     isOwner={loaderData.isOwner}
                     key={user.id}
                     headscaleUsers={loaderData.headscaleUsersForLink}
+                    onToggleSelect={toggleSelect}
                     policyGroups={loaderData.policyGroups}
                     policyHasComments={loaderData.policyHasComments}
                     user={user}
@@ -278,6 +393,19 @@ export default function Page({ loaderData }: Route.ComponentProps) {
             <table className="w-full min-w-[640px] table-auto rounded-lg">
               <thead className="text-muted">
                 <tr className="px-0.5 text-left">
+                  <th className="w-10 pb-2">
+                    <input
+                      aria-label="Select all unlinked Headscale users"
+                      checked={
+                        unlinkedSelectableIds.length > 0 &&
+                        unlinkedSelectableIds.every((id) => selectedIds.has(id))
+                      }
+                      className="border-line-strong text-accent focus:ring-accent/40 dark:bg-surface h-4 w-4 cursor-pointer rounded"
+                      disabled={unlinkedSelectableIds.length === 0}
+                      onChange={() => toggleSelectAll(unlinkedSelectableIds)}
+                      type="checkbox"
+                    />
+                  </th>
                   <th className="pb-2 text-xs font-bold uppercase">User</th>
                   <th className="pb-2 text-xs font-bold uppercase">Created At</th>
                   <th className="pb-2 text-xs font-bold uppercase">Status</th>
@@ -290,7 +418,9 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                 {loaderData.unlinkedHeadscaleUsers.map((user) => (
                   <HeadscaleUserRow
                     canEditGroups={loaderData.canEditGroups}
+                    isSelected={selectedIds.has(user.id)}
                     key={user.id}
+                    onToggleSelect={toggleSelect}
                     policyGroups={loaderData.policyGroups}
                     policyHasComments={loaderData.policyHasComments}
                     user={user}

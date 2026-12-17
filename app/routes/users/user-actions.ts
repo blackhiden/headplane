@@ -19,6 +19,20 @@ const optionalText = v.pipe(
   v.transform((value) => value || undefined),
 );
 
+// Bulk dialogs submit a comma-separated list in a single form field.
+const userIds = v.pipe(
+  v.string(),
+  v.transform((value) => [
+    ...new Set(
+      value
+        .split(",")
+        .map((item) => item.trim())
+        .filter((item) => item !== ""),
+    ),
+  ]),
+  v.check((ids) => ids.length > 0, "Select at least one user."),
+);
+
 const assignableRoles = Object.keys(Roles).filter((role) => role !== "owner") as Exclude<
   Role,
   "owner"
@@ -54,15 +68,36 @@ export const userAction = createAction({
     delete: {
       fields: { headscale_user_id: id },
       async handler(input, { api, auth, refresh }) {
-        await api.users.delete(input.headscale_user_id);
-        for (const user of await auth.listUsers()) {
-          if (user.headscale_user_id === input.headscale_user_id) {
-            await auth.unlinkHeadscaleUser(user.id);
-          }
+        await deleteHeadscaleUser(api, auth, input.headscale_user_id);
+        await refresh();
+        return ok("User deleted");
+      },
+    },
+    batch_delete: {
+      fields: { user_ids: userIds },
+      async handler(input, { api, auth, refresh }) {
+        for (const userId of input.user_ids) {
+          await deleteHeadscaleUser(api, auth, userId);
         }
 
         await refresh();
-        return ok("User deleted");
+        return ok(`${input.user_ids.length} ${userCount(input.user_ids.length)} deleted`);
+      },
+    },
+    batch_disable: {
+      fields: { user_ids: userIds },
+      async handler(input, { api, refresh }) {
+        await Promise.all(input.user_ids.map((userId) => api.users.setDisabled(userId, true)));
+        await refresh();
+        return ok(`${input.user_ids.length} ${userCount(input.user_ids.length)} disabled`);
+      },
+    },
+    batch_enable: {
+      fields: { user_ids: userIds },
+      async handler(input, { api, refresh }) {
+        await Promise.all(input.user_ids.map((userId) => api.users.setDisabled(userId, false)));
+        await refresh();
+        return ok(`${input.user_ids.length} ${userCount(input.user_ids.length)} enabled`);
       },
     },
     rename: {
@@ -176,6 +211,23 @@ export const userAction = createAction({
     },
   },
 });
+
+async function deleteHeadscaleUser(
+  api: HeadscaleClient,
+  auth: AuthService,
+  headscaleUserId: string,
+) {
+  await api.users.delete(headscaleUserId);
+  for (const user of await auth.listUsers()) {
+    if (user.headscale_user_id === headscaleUserId) {
+      await auth.unlinkHeadscaleUser(user.id);
+    }
+  }
+}
+
+function userCount(count: number) {
+  return count === 1 ? "user" : "users";
+}
 
 async function requireFreeName(api: HeadscaleClient, name: string) {
   const [existing] = await api.users.list({ name });

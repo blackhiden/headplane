@@ -17,6 +17,8 @@ interface HeadplaneUserRowProps {
   canEditGroups?: boolean;
   policyGroups?: string[];
   policyHasComments?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (headscaleUserId: string) => void;
 }
 
 export default function HeadplaneUserRow({
@@ -27,6 +29,8 @@ export default function HeadplaneUserRow({
   canEditGroups,
   policyGroups,
   policyHasComments,
+  isSelected,
+  onToggleSelect,
 }: HeadplaneUserRowProps) {
   const displayName = user.linkedHeadscaleUser?.displayName || user.name || user.email || user.sub;
   const displayUsername =
@@ -35,9 +39,21 @@ export default function HeadplaneUserRow({
       ? user.linkedHeadscaleUser.name
       : undefined;
   const displayEmail = user.linkedHeadscaleUser?.email ?? user.email;
+  const headscaleUserId = user.linkedHeadscaleUser?.id;
 
   return (
     <tr className="group">
+      <TableCell className="w-10 pr-0">
+        {headscaleUserId && (
+          <input
+            aria-label={`Select ${displayName}`}
+            checked={isSelected ?? false}
+            className="border-line-strong text-accent focus:ring-accent/40 dark:bg-surface h-4 w-4 cursor-pointer rounded"
+            onChange={() => onToggleSelect?.(headscaleUserId)}
+            type="checkbox"
+          />
+        )}
+      </TableCell>
       <TableCell>
         <div className="flex items-start gap-3">
           <Avatar name={displayName} src={user.profilePicUrl} />
@@ -52,6 +68,7 @@ export default function HeadplaneUserRow({
                 </span>
               ))}
               {!user.headscaleUserId && <Chip text="Not linked" variant="warn" />}
+              {user.linkedHeadscaleUser?.disabled && <Chip text="Disabled" variant="warn" />}
             </div>
           </div>
         </div>

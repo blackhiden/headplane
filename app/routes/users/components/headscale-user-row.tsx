@@ -1,4 +1,5 @@
 import Avatar from "~/components/avatar";
+import Chip from "~/components/chip";
 import { TableCell } from "~/components/table";
 import { formatTimeDelta } from "~/utils/time";
 
@@ -12,6 +13,8 @@ interface HeadscaleUserRowProps {
   canEditGroups?: boolean;
   policyGroups?: string[];
   policyHasComments?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (id: string) => void;
 }
 
 export default function HeadscaleUserRow({
@@ -20,6 +23,8 @@ export default function HeadscaleUserRow({
   canEditGroups,
   policyGroups,
   policyHasComments,
+  isSelected,
+  onToggleSelect,
 }: HeadscaleUserRowProps) {
   const displayName = user.displayName || user.name;
   const displayUsername =
@@ -27,6 +32,15 @@ export default function HeadscaleUserRow({
 
   return (
     <tr className="group">
+      <TableCell className="w-10 pr-0">
+        <input
+          aria-label={`Select ${displayName}`}
+          checked={isSelected ?? false}
+          className="border-line-strong text-accent focus:ring-accent/40 dark:bg-surface h-4 w-4 cursor-pointer rounded"
+          onChange={() => onToggleSelect?.(user.id)}
+          type="checkbox"
+        />
+      </TableCell>
       <TableCell>
         <div className="flex items-start gap-3">
           <Avatar name={displayName} src={user.profilePicUrl} />
@@ -35,6 +49,7 @@ export default function HeadscaleUserRow({
             <div className="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               {displayUsername && <span>{displayUsername}</span>}
               {user.email && <span>{user.email}</span>}
+              {user.disabled && <Chip text="Disabled" variant="warn" />}
               {user.groups.map((group) => (
                 <span className="font-mono" key={group}>
                   {group}
