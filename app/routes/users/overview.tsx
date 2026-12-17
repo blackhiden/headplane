@@ -213,34 +213,43 @@ export default function Page({ loaderData }: Route.ComponentProps) {
     () => [...headplaneSelectableIds, ...unlinkedSelectableIds],
     [headplaneSelectableIds, unlinkedSelectableIds],
   );
-  const selectableUsers = useMemo(() => {
-    const linked: BulkUserTarget[] = loaderData.headplaneUsers.flatMap((user) =>
-      user.linkedHeadscaleUser
-        ? [
-            {
-              id: user.linkedHeadscaleUser.id,
-              name:
-                user.linkedHeadscaleUser.displayName ||
-                user.linkedHeadscaleUser.name ||
-                user.linkedHeadscaleUser.id,
-              machineCount: user.machines.length,
-              disabled: user.linkedHeadscaleUser.disabled ?? false,
-            },
-          ]
-        : [],
-    );
-    const unlinked: BulkUserTarget[] = loaderData.unlinkedHeadscaleUsers.map((user) => ({
-      id: user.id,
-      name: user.displayName || user.name || user.id,
-      machineCount: user.machines.length,
-      disabled: user.disabled ?? false,
-    }));
-    return [...linked, ...unlinked];
-  }, [loaderData.headplaneUsers, loaderData.unlinkedHeadscaleUsers]);
+  const selectableHeadplaneUsers = useMemo<BulkUserTarget[]>(
+    () =>
+      loaderData.headplaneUsers.flatMap((user) =>
+        user.linkedHeadscaleUser
+          ? [
+              {
+                id: user.linkedHeadscaleUser.id,
+                name:
+                  user.linkedHeadscaleUser.displayName ||
+                  user.linkedHeadscaleUser.name ||
+                  user.linkedHeadscaleUser.id,
+                machineCount: user.machines.length,
+                disabled: user.linkedHeadscaleUser.disabled ?? false,
+              },
+            ]
+          : [],
+      ),
+    [loaderData.headplaneUsers],
+  );
+  const selectableUnlinkedUsers = useMemo<BulkUserTarget[]>(
+    () =>
+      loaderData.unlinkedHeadscaleUsers.map((user) => ({
+        id: user.id,
+        name: user.displayName || user.name || user.id,
+        machineCount: user.machines.length,
+        disabled: user.disabled ?? false,
+      })),
+    [loaderData.unlinkedHeadscaleUsers],
+  );
 
-  const selectedUsers = useMemo(
-    () => selectableUsers.filter((user) => selectedIds.has(user.id)),
-    [selectableUsers, selectedIds],
+  const selectedHeadplaneUsers = useMemo(
+    () => selectableHeadplaneUsers.filter((user) => selectedIds.has(user.id)),
+    [selectableHeadplaneUsers, selectedIds],
+  );
+  const selectedUnlinkedUsers = useMemo(
+    () => selectableUnlinkedUsers.filter((user) => selectedIds.has(user.id)),
+    [selectableUnlinkedUsers, selectedIds],
   );
 
   const toggleSelect = useCallback((id: string) => {
@@ -316,14 +325,13 @@ export default function Page({ loaderData }: Route.ComponentProps) {
         </Callout>
       )}
 
-      <BulkActions
-        onClear={clearSelection}
-        selectedUsers={selectedUsers}
-        writable={loaderData.writable}
-      />
-
       <section>
         <h2 className="mb-3 text-lg font-medium">Headplane Users</h2>
+        <BulkActions
+          onClear={clearSelection}
+          selectedUsers={selectedHeadplaneUsers}
+          writable={loaderData.writable}
+        />
         {loaderData.headplaneUsers.length === 0 ? (
           <EmptyState
             title="No users yet"
@@ -386,9 +394,14 @@ export default function Page({ loaderData }: Route.ComponentProps) {
         <section className="mt-10">
           <h2 className="mb-1 text-lg font-medium">Unlinked Headscale Users</h2>
           <p className="text-muted mb-3 text-sm">
-            These Headscale users are not linked to a Headplane account and cannot be managed
-            through Headplane.
+            These Headscale users are not linked to a Headplane account. Select them to delete,
+            disable, or enable them in Headscale.
           </p>
+          <BulkActions
+            onClear={clearSelection}
+            selectedUsers={selectedUnlinkedUsers}
+            writable={loaderData.writable}
+          />
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] table-auto rounded-lg">
               <thead className="text-muted">
