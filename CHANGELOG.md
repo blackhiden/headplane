@@ -1,8 +1,9 @@
-# Next
+# 1.0.21 (December 17, 2026)
 
 ## Fixes
 
 - Fixed the sign-in page returning a server error when JWT authentication is not configured. The production request context now includes the optional JWT-auth context.
+- Bulk actions on the Machines page work again: deleting, expiring and tagging selected machines no longer fails with a 400 error.
 
 ## Changes
 

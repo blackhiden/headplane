@@ -156,6 +156,19 @@ describe("machines on a real tailnet", () => {
     });
   });
 
+  test("a batch delete removes every selected machine", async () => {
+    const first = await tailnet.node({ name: "bulk-one", user: "alice@" });
+    const second = await tailnet.node({ name: "bulk-two", user: "alice@" });
+    const result = await machine({
+      intent: "batch_delete",
+      node_ids: `${first.id},${second.id}`,
+    });
+    expect(statusOf(result)).toBe(200);
+    const remaining = (await tailnet.api.nodes.list()).map((n) => n.id);
+    expect(remaining).not.toContain(first.id);
+    expect(remaining).not.toContain(second.id);
+  });
+
   test("acting on a machine that's gone says so", async () => {
     const node = await tailnet.node({ name: "ghost", user: "alice@" });
     await tailnet.api.nodes.delete(node.id);

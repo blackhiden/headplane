@@ -19,6 +19,22 @@ import { machineName } from "./schemas";
 const nodeId = v.pipe(v.string(), v.minLength(1));
 const toggle = v.picklist(["true", "false"]);
 
+// Bulk dialogs submit comma-separated lists in single form fields.
+const splitList = v.pipe(
+  v.string(),
+  v.transform((value) =>
+    value
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => item !== ""),
+  ),
+);
+const nodeIds = v.pipe(
+  splitList,
+  v.check((ids) => ids.length > 0, "Select at least one machine."),
+);
+const tags = splitList;
+
 export const machineAction = createAction({
   async setup({ request, context }) {
     const { principal, api } = await context.get(requestApiContext)(request);
@@ -160,6 +176,34 @@ export const machineAction = createAction({
         await api.nodes.reassignUser(node.id, input.user_id);
         await refresh();
         return ok("Owner changed");
+      },
+    },
+    batch_expire: {
+      fields: { node_ids: nodeIds },
+      async handler(input, { api, requireNode, refresh }) {
+        const nodes = await Promise.all(input.node_ids.map((id) => requireNode(id)));
+        await Promise.all(nodes.map((node) => api.nodes.expire(node.id)));
+        await refresh();
+        return ok(`${nodes.length} ${nodes.length === 1 ? "machine" : "machines"} expired`);
+      },
+    },
+    batch_delete: {
+      fields: { node_ids: nodeIds },
+      async handler(input, { api, requireNode, refresh }) {
+        const nodes = await Promise.all(input.node_ids.map((id) => requireNode(id)));
+        await Promise.all(nodes.map((node) => api.nodes.delete(node.id)));
+        await refresh();
+        return ok(`${nodes.length} ${nodes.length === 1 ? "machine" : "machines"} removed`);
+      },
+    },
+    batch_update_tags: {
+      capability: Capabilities.write_machines,
+      fields: { node_ids: nodeIds, tags },
+      async handler(input, { api, requireNode, refresh }) {
+        const nodes = await Promise.all(input.node_ids.map((id) => requireNode(id)));
+        await Promise.all(nodes.map((node) => api.nodes.setTags(node.id, input.tags)));
+        await refresh();
+        return ok(`Tags updated on ${nodes.length} ${nodes.length === 1 ? "machine" : "machines"}`);
       },
     },
   },
