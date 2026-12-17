@@ -21,6 +21,7 @@ export interface UserApi {
   create(opts: CreateUserOptions): Promise<User>;
   delete(id: string): Promise<void>;
   rename(id: string, newName: string): Promise<void>;
+  setDisabled(id: string, disabled: boolean): Promise<User>;
 }
 
 export function makeUserApi(
@@ -61,6 +62,14 @@ export function makeUserApi(
         path: `v1/user/${id}/rename/${encodeURIComponent(newName)}`,
         apiKey,
       });
+    },
+    setDisabled: async (id, disabled) => {
+      const { user } = await transport.request<{ user: User }>({
+        method: "POST",
+        path: `v1/user/${id}/${disabled ? "disable" : "enable"}`,
+        apiKey,
+      });
+      return user;
     },
   };
 }

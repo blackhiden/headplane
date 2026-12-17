@@ -9,6 +9,7 @@ import TableList from "~/components/table-list";
 import Text from "~/components/text";
 import Title from "~/components/title";
 import cn from "~/utils/cn";
+import type { ActionResult } from "~/utils/form";
 
 interface BulkActionsProps {
   selectedIds: string[];
@@ -27,7 +28,7 @@ export default function BulkActions({
   policyTags,
   writable,
 }: BulkActionsProps) {
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<ActionResult>();
   const submittingRef = useRef(false);
   const [modal, setModal] = useState<Modal>(null);
   const [tags, setTags] = useState<string[]>([]);
@@ -41,16 +42,16 @@ export default function BulkActions({
     [tag, tags],
   );
 
-  const error = fetcher.data && !fetcher.data.success ? fetcher.data.error : null;
+  const error = fetcher.data && !fetcher.data.ok ? fetcher.data.errors.form : null;
 
   useEffect(() => {
-    if (fetcher.data?.success) {
+    if (fetcher.data?.ok) {
       submittingRef.current = false;
       setModal(null);
       onClear();
     }
 
-    if (fetcher.state === "idle" && fetcher.data && !fetcher.data.success) {
+    if (fetcher.state === "idle" && fetcher.data && !fetcher.data.ok) {
       submittingRef.current = false;
     }
   }, [fetcher.data, fetcher.state, onClear]);
@@ -110,7 +111,7 @@ export default function BulkActions({
             This will disconnect the selected machines from your Tailnet. In order to reconnect,
             they will need to re-authenticate from the devices.
           </Text>
-          <input name="action_id" type="hidden" value="batch_expire" />
+          <input name="intent" type="hidden" value="batch_expire" />
           <input name="node_ids" type="hidden" value={nodeIds} />
         </DialogPanel>
       </Dialog>
@@ -129,7 +130,7 @@ export default function BulkActions({
             These machines will be permanently removed from your network. To re-add them, they will
             need to reauthenticate to your tailnet from the devices.
           </Text>
-          <input name="action_id" type="hidden" value="batch_delete" />
+          <input name="intent" type="hidden" value="batch_delete" />
           <input name="node_ids" type="hidden" value={nodeIds} />
         </DialogPanel>
       </Dialog>
@@ -148,7 +149,7 @@ export default function BulkActions({
             event.preventDefault();
             submittingRef.current = true;
             const form = new FormData();
-            form.set("action_id", "batch_update_tags");
+            form.set("intent", "batch_update_tags");
             form.set("node_ids", nodeIds);
             form.set("tags", tags.filter((t) => t !== "").join(","));
             fetcher.submit(form, { method: "POST" });

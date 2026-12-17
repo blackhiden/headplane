@@ -7,4 +7,5 @@ export interface User {
   providerId?: string;
   provider?: string;
   profilePicUrl?: string;
+  disabled?: boolean;
 }

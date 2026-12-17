@@ -314,6 +314,15 @@ export default function Page({ loaderData }: Route.ComponentProps) {
     setSelectedIds(new Set());
   }, []);
 
+  // Deleted machines drop out of the list; don't keep them selected.
+  useEffect(() => {
+    const visible = new Set(filteredAndSortedNodes.map((n) => n.id));
+    setSelectedIds((prev) => {
+      const next = new Set([...prev].filter((id) => visible.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [filteredAndSortedNodes]);
+
   // Drop the selection whenever the visible set changes so a bulk action can
   // never silently apply to machines the user can no longer see.
   useEffect(() => {

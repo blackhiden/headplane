@@ -1,11 +1,13 @@
-# Next
+# 1.0.21 (December 17, 2026)
 
 ## Fixes
 
 - Fixed the sign-in page returning a server error when JWT authentication is not configured. The production request context now includes the optional JWT-auth context.
+- Bulk actions on the Machines page work again: deleting, expiring and tagging selected machines no longer fails with a 400 error.
 
 ## Changes
 
+- Users on the Users page can now be selected to delete them in bulk, or to disable and re-enable them in Headscale. Disabling a user blocks sign-in and node registration and expires every machine the user owns.
 - Synchronized with upstream Headplane main branch (commit `b02f234`), incorporating the agent peer/private-CA fix, the node-owner and key-tag permission fixes, server-side auth key expiry, the live-events 401 fix, read-only DNS config editing, and the Quadlet restart fix while preserving all fork-specific features.
 
 ## Fixes
