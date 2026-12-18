@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { loader as machineLoader } from "~/routes/machines/machine";
 import { machineAction } from "~/routes/machines/machine-actions";
 import { loader as machinesLoader } from "~/routes/machines/overview";
+import { userAction } from "~/routes/users/user-actions";
 import type { Machine } from "~/types";
 import type { ActionResult } from "~/utils/form";
 
@@ -249,7 +250,7 @@ describe.for(testedVersions())("machine owners and expiry on Headscale %s", (ver
     await tailnet?.dispose();
   });
 
-  function machine(form: Record<string, string>) {
+  function machine(form: Record<string, string | string[]>) {
     return app.call(machineAction, "/machines", { as: owner, form });
   }
 
@@ -319,6 +320,84 @@ describe.for(testedVersions())("machine owners and expiry on Headscale %s", (ver
     });
 
     expect(statusOf(result)).toBe(404);
+  });
+
+  test("machine groups and notes are saved in Headplane", async () => {
+    const node = await tailnet.node({ name: "classified", user: "alice@" });
+    const note = "Print server\nBackup nightly";
+    const result = await machine({
+      intent: "update_metadata",
+      node_id: node.id,
+      groups: ["Office", "Personal Server"],
+      note,
+    });
+    expect(statusOf(result)).toBe(200);
+
+    const listed = (await app.call(machinesLoader, "/machines", { as: owner })) as {
+      annotations: Record<string, { groups: string[]; note: string | null }>;
+      existingGroups: string[];
+    };
+    expect(listed.annotations[node.id]).toEqual({ groups: ["Office", "Personal Server"], note });
+    expect(listed.existingGroups).toEqual(expect.arrayContaining(["Office", "Personal Server"]));
+
+    const page = await waitFor("the machine page to show its annotation", async () => {
+      const result = (await app.call(machineLoader, `/machines/${node.id}`, {
+        as: owner,
+        params: { id: node.id },
+      })) as { annotation?: unknown };
+      expect(result.annotation).toEqual({ groups: ["Office", "Personal Server"], note });
+      return result;
+    });
+    expect(page).toBeDefined();
+  });
+
+  test("a machine inherits its owner's groups until it has its own", async () => {
+    const user = await tailnet.user("inherited@");
+    const result = await app.call(userAction, "/users", {
+      as: owner,
+      form: {
+        intent: "update_metadata",
+        headscale_user_id: user.id,
+        groups: ["Office"],
+        note: "",
+      },
+    });
+    expect(statusOf(result)).toBe(200);
+    const node = await tailnet.node({ name: "inherited", user: user.name });
+
+    const listed = await waitFor("the inherited machine's groups", async () => {
+      const result = (await app.call(machinesLoader, "/machines", { as: owner })) as {
+        annotations: Record<string, { groups: string[]; note: string | null }>;
+      };
+      expect(result.annotations[node.id]).toEqual({ groups: ["Office"], note: null });
+      return result;
+    });
+    expect(listed.annotations[node.id]).toEqual({ groups: ["Office"], note: null });
+
+    const page = (await app.call(machineLoader, `/machines/${node.id}`, {
+      as: owner,
+      params: { id: node.id },
+    })) as { annotation?: unknown };
+    expect(page.annotation).toEqual({ groups: ["Office"], note: null });
+
+    expect(
+      statusOf(
+        await machine({
+          intent: "update_metadata",
+          node_id: node.id,
+          groups: ["Personal Server"],
+          note: "Kept separately",
+        }),
+      ),
+    ).toBe(200);
+
+    const overridden = (await app.call(machinesLoader, "/machines", { as: owner })) as {
+      annotations: Record<string, { groups: string[]; note: string | null }>;
+    };
+    expect(overridden.annotations[node.id]).toEqual({
+      groups: ["Personal Server"],
+      note: "Kept separately",
+    });
   });
 });
 

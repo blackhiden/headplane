@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import type { JSX } from "react";
 
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "~/components/menu";
 import cn from "~/utils/cn";
@@ -10,7 +11,12 @@ export interface FilterDropdownProps {
   onChange: (value: string | null) => void;
 }
 
-export default function FilterDropdown({ label, value, options, onChange }: FilterDropdownProps) {
+export default function FilterDropdown({
+  label,
+  value,
+  options,
+  onChange,
+}: FilterDropdownProps): JSX.Element {
   const activeOption = options.find((o) => o.value === value) ?? null;
   const isActive = activeOption !== null;
 
@@ -18,20 +24,16 @@ export default function FilterDropdown({ label, value, options, onChange }: Filt
     <Menu>
       <MenuTrigger
         className={cn(
-          "h-8 gap-1 rounded-md border px-2.5 text-[13px] transition-colors",
+          "px-3 py-1.5 rounded-full text-sm font-medium",
+          "border transition-colors",
+          "flex items-center gap-1.5",
           isActive
-            ? "bg-accent-subtle text-fg border-transparent"
-            : "border-line-strong text-muted hover:text-fg border-dashed",
+            ? "border-accent/30 bg-accent-subtle text-accent"
+            : "border-line text-muted hover:border-line-strong",
         )}
       >
-        {isActive ? (
-          <>
-            {label}: <span className="text-accent font-medium">{activeOption.label}</span>
-          </>
-        ) : (
-          label
-        )}
-        <ChevronDown className="size-3" />
+        {activeOption?.label ?? label}
+        <ChevronDown className="h-3.5 w-3.5" />
       </MenuTrigger>
       <MenuContent>
         {options.map((option) => (

@@ -25,6 +25,7 @@ interface MenuProps {
   access: NodeAccess;
   existingTags?: string[];
   policyTags?: string[];
+  onEditMetadata?: () => void;
   supportsNodeOwnerChange: boolean;
   supportsDisablingKeyExpiry: boolean;
 }
@@ -39,6 +40,7 @@ export default function MachineMenu({
   access,
   existingTags,
   policyTags,
+  onEditMetadata,
   supportsNodeOwnerChange,
   supportsDisablingKeyExpiry,
 }: MenuProps) {
@@ -166,6 +168,9 @@ export default function MachineMenu({
         </MenuTrigger>
         <MenuContent>
           <MenuItem onClick={() => setModal("rename")}>Edit machine name</MenuItem>
+          {isFull && onEditMetadata && (
+            <MenuItem onClick={onEditMetadata}>Edit groups &amp; note</MenuItem>
+          )}
           {isFull && supportsDisablingKeyExpiry && (
             <MenuItem onClick={() => setModal("key-expiry")}>
               {isNoExpiry(node.expiry) ? "Enable" : "Disable"} key expiry

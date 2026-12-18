@@ -1,13 +1,16 @@
 import { createHash } from "node:crypto";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 
 import Callout from "~/components/callout";
 import EmptyState from "~/components/empty-state";
+import FilterDropdown from "~/components/filter-dropdown";
 import Link from "~/components/link";
 import PageError from "~/components/page-error";
 import PageHeader from "~/components/page-header";
 import {
+  annotationsContext,
   appConfigContext,
   authContext,
   headscaleConfigContext,
@@ -20,6 +23,7 @@ import { Capabilities, Roles } from "~/server/web/roles";
 import type { Role } from "~/server/web/roles";
 import type { Machine, User } from "~/types";
 import { groupsForUser, parsePolicy } from "~/utils/acl-policy";
+import type { ResourceAnnotation } from "~/utils/annotations";
 import cn from "~/utils/cn";
 import log from "~/utils/log";
 import { getUserDisplayName } from "~/utils/user";
@@ -45,11 +49,13 @@ export interface HeadplaneUserData {
   machines: Machine[];
   profilePicUrl?: string;
   groups: string[];
+  annotation?: ResourceAnnotation;
 }
 
 export interface UnlinkedHeadscaleUser extends User {
   machines: Machine[];
   groups: string[];
+  annotation?: ResourceAnnotation;
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -68,6 +74,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 
   const writablePermission = await auth.can(principal, Capabilities.write_users);
+
+  const annotationService = context.get(annotationsContext);
+  const [annotationsByUser, existingGroups] = await Promise.all([
+    annotationService.list("headscale_user"),
+    annotationService.listGroups(),
+  ]);
 
   // Primary data: Headplane users from the database (always available)
   const hpUsers = await auth.listUsers();
@@ -134,6 +146,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     .map((hp) => {
       const hsUser = hp.headscale_user_id ? hsUserMap.get(hp.headscale_user_id) : undefined;
       const machines = hsUser ? nodes.filter((n) => n.user?.id === hsUser.id) : [];
+      const hsUserId = hsUser?.id ?? hp.headscale_user_id ?? undefined;
 
       return {
         id: hp.id,
@@ -150,6 +163,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           ? resolveProfilePic(hsUser.email, hsUser.profilePicUrl)
           : resolveProfilePic(hp.email ?? undefined),
         groups: hsUser ? (groupsByUser.get(hsUser.name) ?? []) : [],
+        annotation: hsUserId ? annotationsByUser.get(hsUserId) : undefined,
       };
     });
 
@@ -163,6 +177,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       machines: nodes.filter((n) => n.user?.id === u.id),
       profilePicUrl: resolveProfilePic(u.email, u.profilePicUrl),
       groups: groupsByUser.get(u.name) ?? [],
+      annotation: annotationsByUser.get(u.id),
     }));
 
   // Build linkable Headscale users for admin link dialog
@@ -180,6 +195,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     writable: writablePermission,
     canEditGroups:
       writablePermission && auth.can(principal, Capabilities.write_policy) && policyWritable,
+    existingGroups,
     policyGroups,
     policyHasComments,
     currentUserId: isUserPrincipal(principal) ? principal.user.id : undefined,
@@ -196,7 +212,46 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export const action = userAction;
 
 export default function Page({ loaderData }: Route.ComponentProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const filterGroup = searchParams.get("group");
+
+  const setFilterGroup = useCallback(
+    (group: string | null) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (group === null) next.delete("group");
+        else next.set("group", group);
+        return next;
+      });
+    },
+    [setSearchParams],
+  );
+
+  const unlinkedGroupOptions = useMemo(() => {
+    const groups = new Set<string>();
+    for (const user of loaderData.unlinkedHeadscaleUsers) {
+      for (const group of user.annotation?.groups ?? []) {
+        groups.add(group);
+      }
+    }
+    return [...groups]
+      .sort((a, b) => a.localeCompare(b))
+      .map((group) => ({
+        value: group,
+        label: group,
+      }));
+  }, [loaderData.unlinkedHeadscaleUsers]);
+
+  const filteredUnlinkedUsers = useMemo(
+    () =>
+      filterGroup === null
+        ? loaderData.unlinkedHeadscaleUsers
+        : loaderData.unlinkedHeadscaleUsers.filter((user) =>
+            user.annotation?.groups.includes(filterGroup),
+          ),
+    [filterGroup, loaderData.unlinkedHeadscaleUsers],
+  );
 
   const headplaneSelectableIds = useMemo(
     () =>
@@ -206,8 +261,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
     [loaderData.headplaneUsers],
   );
   const unlinkedSelectableIds = useMemo(
-    () => loaderData.unlinkedHeadscaleUsers.map((user) => user.id),
-    [loaderData.unlinkedHeadscaleUsers],
+    () => filteredUnlinkedUsers.map((user) => user.id),
+    [filteredUnlinkedUsers],
   );
   const availableIds = useMemo(
     () => [...headplaneSelectableIds, ...unlinkedSelectableIds],
@@ -234,13 +289,13 @@ export default function Page({ loaderData }: Route.ComponentProps) {
   );
   const selectableUnlinkedUsers = useMemo<BulkUserTarget[]>(
     () =>
-      loaderData.unlinkedHeadscaleUsers.map((user) => ({
+      filteredUnlinkedUsers.map((user) => ({
         id: user.id,
         name: user.displayName || user.name || user.id,
         machineCount: user.machines.length,
         disabled: user.disabled ?? false,
       })),
-    [loaderData.unlinkedHeadscaleUsers],
+    [filteredUnlinkedUsers],
   );
 
   const selectedHeadplaneUsers = useMemo(
@@ -340,7 +395,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] table-auto rounded-lg">
+            <table className="w-full min-w-[880px] table-auto rounded-lg">
               <thead className="text-muted">
                 <tr className="px-0.5 text-left">
                   <th className="w-10 pb-2">
@@ -360,6 +415,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                   <th className="pb-2 text-xs font-bold uppercase">Role</th>
                   <th className="pb-2 text-xs font-bold uppercase">Last Login</th>
                   <th className="pb-2 text-xs font-bold uppercase">Status</th>
+                  <th className="pb-2 text-xs font-bold uppercase">Groups</th>
+                  <th className="pb-2 text-xs font-bold uppercase">Note</th>
                   <th className="w-12 pb-2">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -369,6 +426,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                 {loaderData.headplaneUsers.map((user) => (
                   <HeadplaneUserRow
                     canEditGroups={loaderData.canEditGroups}
+                    existingGroups={loaderData.existingGroups}
                     isSelected={
                       user.linkedHeadscaleUser
                         ? selectedIds.has(user.linkedHeadscaleUser.id)
@@ -382,6 +440,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                     policyGroups={loaderData.policyGroups}
                     policyHasComments={loaderData.policyHasComments}
                     user={user}
+                    writable={loaderData.writable}
                   />
                 ))}
               </tbody>
@@ -392,18 +451,30 @@ export default function Page({ loaderData }: Route.ComponentProps) {
 
       {!loaderData.apiError && loaderData.unlinkedHeadscaleUsers.length > 0 && (
         <section className="mt-10">
-          <h2 className="mb-1 text-lg font-medium">Unlinked Headscale Users</h2>
-          <p className="text-muted mb-3 text-sm">
-            These Headscale users are not linked to a Headplane account. Select them to delete,
-            disable, or enable them in Headscale.
-          </p>
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="mb-1 text-lg font-medium">Unlinked Headscale Users</h2>
+              <p className="text-muted text-sm">
+                These Headscale users are not linked to a Headplane account. Select them to delete,
+                disable, or enable them in Headscale.
+              </p>
+            </div>
+            {unlinkedGroupOptions.length > 0 && (
+              <FilterDropdown
+                label="Group"
+                onChange={setFilterGroup}
+                options={unlinkedGroupOptions}
+                value={filterGroup}
+              />
+            )}
+          </div>
           <BulkActions
             onClear={clearSelection}
             selectedUsers={selectedUnlinkedUsers}
             writable={loaderData.writable}
           />
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] table-auto rounded-lg">
+            <table className="w-full min-w-[880px] table-auto rounded-lg">
               <thead className="text-muted">
                 <tr className="px-0.5 text-left">
                   <th className="w-10 pb-2">
@@ -422,24 +493,44 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                   <th className="pb-2 text-xs font-bold uppercase">User</th>
                   <th className="pb-2 text-xs font-bold uppercase">Created At</th>
                   <th className="pb-2 text-xs font-bold uppercase">Status</th>
+                  <th className="pb-2 text-xs font-bold uppercase">Groups</th>
+                  <th className="pb-2 text-xs font-bold uppercase">Note</th>
                   <th className="w-12 pb-2">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
               <tbody className={cn("divide-y divide-line align-top", "border-t border-line")}>
-                {loaderData.unlinkedHeadscaleUsers.map((user) => (
-                  <HeadscaleUserRow
-                    canEditGroups={loaderData.canEditGroups}
-                    isSelected={selectedIds.has(user.id)}
-                    key={user.id}
-                    onToggleSelect={toggleSelect}
-                    policyGroups={loaderData.policyGroups}
-                    policyHasComments={loaderData.policyHasComments}
-                    user={user}
-                    writable={loaderData.writable}
-                  />
-                ))}
+                {filteredUnlinkedUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={7}>
+                      <EmptyState
+                        variant="filtered"
+                        title="No unlinked users found"
+                        description="No unlinked Headscale users match this group. Clear the filter to see them all."
+                        action={{
+                          label: "Clear filter",
+                          onClick: () => setFilterGroup(null),
+                          variant: "light",
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  filteredUnlinkedUsers.map((user) => (
+                    <HeadscaleUserRow
+                      canEditGroups={loaderData.canEditGroups}
+                      existingGroups={loaderData.existingGroups}
+                      isSelected={selectedIds.has(user.id)}
+                      key={user.id}
+                      onToggleSelect={toggleSelect}
+                      policyGroups={loaderData.policyGroups}
+                      policyHasComments={loaderData.policyHasComments}
+                      user={user}
+                      writable={loaderData.writable}
+                    />
+                  ))
+                )}
               </tbody>
             </table>
           </div>

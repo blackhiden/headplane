@@ -17,6 +17,7 @@ interface MenuProps {
   isSelf?: boolean;
   isOwner?: boolean;
   canEditGroups?: boolean;
+  onEditMetadata?: () => void;
   policyGroups?: string[];
   policyHasComments?: boolean;
 }
@@ -30,6 +31,7 @@ export default function UserMenu({
   isSelf,
   isOwner,
   canEditGroups,
+  onEditMetadata,
   policyGroups,
   policyHasComments,
 }: MenuProps) {
@@ -122,8 +124,9 @@ export default function UserMenu({
           <MenuItem onClick={() => setModal("link")}>
             {isLinked ? "Change linked user" : "Link Headscale user"}
           </MenuItem>
+          {onEditMetadata && <MenuItem onClick={onEditMetadata}>Edit groups &amp; note</MenuItem>}
           {canEditGroups && user.linkedHeadscaleUser && (
-            <MenuItem onClick={() => setModal("groups")}>Edit groups</MenuItem>
+            <MenuItem onClick={() => setModal("groups")}>Edit ACL groups</MenuItem>
           )}
           {isOwner && !isSelf && (
             <>

@@ -1,9 +1,11 @@
-import { ArrowUp, ChevronDown, Copy } from "lucide-react";
-import { useMemo } from "react";
+import { ArrowUp, ChevronDown, Copy, Pencil } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import Chip from "~/components/chip";
 import Link from "~/components/link";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "~/components/menu";
+import MetadataDialog from "~/components/metadata-dialog";
+import { GroupChips, NotePreview } from "~/components/metadata-display";
 import StatusCircle from "~/components/status-circle";
 import { ExitNodeTag } from "~/components/tags/ExitNode";
 import { ExpiryTag } from "~/components/tags/Expiry";
@@ -13,6 +15,7 @@ import { TailscaleSSHTag } from "~/components/tags/TailscaleSSH";
 import Tooltip from "~/components/tooltip";
 import type { NodeAccess } from "~/server/web/auth";
 import type { User } from "~/types";
+import type { ResourceAnnotation } from "~/utils/annotations";
 import cn from "~/utils/cn";
 import { copyToClipboard } from "~/utils/copy";
 import * as hinfo from "~/utils/host-info";
@@ -30,6 +33,8 @@ interface Props {
   latestVersion?: string;
   magic?: string;
   access: NodeAccess;
+  annotation?: ResourceAnnotation;
+  existingGroups?: string[];
   existingTags?: string[];
   policyTags?: string[];
   supportsNodeOwnerChange: boolean;
@@ -45,6 +50,8 @@ export default function MachineRow({
   latestVersion,
   magic,
   access,
+  annotation,
+  existingGroups,
   existingTags,
   policyTags,
   supportsNodeOwnerChange,
@@ -52,6 +59,8 @@ export default function MachineRow({
   isSelected,
   onToggleSelect,
 }: Props) {
+  const [metadataOpen, setMetadataOpen] = useState(false);
+  const canEditMetadata = access === "full";
   const uiTags = useMemo(() => uiTagsForNode(node, isAgent), [node, isAgent]);
 
   const ipOptions = useMemo(() => {
@@ -155,6 +164,36 @@ export default function MachineRow({
         </td>
       ) : undefined}
       <td className="py-2">
+        {canEditMetadata ? (
+          <button
+            aria-label={`Edit groups for ${node.givenName}`}
+            className="group/edit flex max-w-full items-start gap-1 rounded text-left"
+            onClick={() => setMetadataOpen(true)}
+            type="button"
+          >
+            <GroupChips groups={annotation?.groups ?? []} />
+            <Pencil className="text-faint group-hover/edit:text-fg mt-0.5 size-3 shrink-0" />
+          </button>
+        ) : (
+          <GroupChips groups={annotation?.groups ?? []} />
+        )}
+      </td>
+      <td className="py-2">
+        {canEditMetadata ? (
+          <button
+            aria-label={`Edit note for ${node.givenName}`}
+            className="group/edit flex max-w-full items-start gap-1 rounded text-left"
+            onClick={() => setMetadataOpen(true)}
+            type="button"
+          >
+            <NotePreview note={annotation?.note ?? null} isEditable />
+            <Pencil className="text-faint group-hover/edit:text-fg mt-0.5 size-3 shrink-0" />
+          </button>
+        ) : (
+          <NotePreview note={annotation?.note ?? null} />
+        )}
+      </td>
+      <td className="py-2">
         <div className="flex items-start gap-x-1">
           <StatusCircle className="mt-0.5 h-4 w-4" isOnline={node.online && !node.expired} />
           <div>
@@ -178,10 +217,23 @@ export default function MachineRow({
           access={access}
           magic={magic}
           node={node}
+          onEditMetadata={canEditMetadata ? () => setMetadataOpen(true) : undefined}
           users={users}
           supportsNodeOwnerChange={supportsNodeOwnerChange}
           supportsDisablingKeyExpiry={supportsDisablingKeyExpiry}
         />
+        {canEditMetadata && metadataOpen && (
+          <MetadataDialog
+            existingGroups={existingGroups}
+            groups={annotation?.groups ?? []}
+            id={node.id}
+            idField="node_id"
+            isOpen={metadataOpen}
+            note={annotation?.note ?? null}
+            onOpenChange={setMetadataOpen}
+            title={`Groups and note for ${node.givenName}`}
+          />
+        )}
       </td>
     </tr>
   );

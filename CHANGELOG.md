@@ -1,3 +1,10 @@
+# Next
+
+## Changes
+
+- Machines and Headscale users can now be classified with custom **Groups** and given an editable **Note** on the **Machines** and **Users** pages. Groups and notes are stored in Headplane's own database, so they survive reloads and restarts and apply to linked and unlinked Headscale users alike. They don't change ACL policy, tags, or tailnet access; the ACL group editor is now labelled **Edit ACL groups** to tell the two apart.
+- A machine with no custom groups of its own now inherits the custom groups of its owning Headscale user, and keeps them in sync until the machine is given its own groups. The **Machines** and **Unlinked Headscale Users** tables can also be filtered by custom group.
+
 # 1.0.21 (December 17, 2026)
 
 ## Fixes

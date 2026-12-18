@@ -48,7 +48,7 @@ export default function UserGroups({
       onOpenChange={setIsOpen}
       open={isOpen}
       submitLabel="Save groups"
-      title={`Groups for ${displayName}`}
+      title={`ACL groups for ${displayName}`}
     >
       {selected.map((group) => (
         <input key={group} name="groups" type="hidden" value={group} />

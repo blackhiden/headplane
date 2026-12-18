@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import { HostInfo } from "~/types";
 
@@ -78,3 +78,23 @@ export const instances = sqliteTable("instances", {
 
 export type InstanceRecord = typeof instances.$inferSelect;
 export type InstanceInsert = typeof instances.$inferInsert;
+
+export const resourceAnnotations = sqliteTable(
+  "resource_annotations",
+  {
+    resource_type: text("resource_type").notNull(),
+    resource_id: text("resource_id").notNull(),
+    groups: text("groups", { mode: "json" }).$type<string[]>().notNull(),
+    note: text("note"),
+    created_at: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$default(() => new Date()),
+    updated_at: integer("updated_at", { mode: "timestamp" })
+      .notNull()
+      .$default(() => new Date()),
+  },
+  (table) => [primaryKey({ columns: [table.resource_type, table.resource_id] })],
+);
+
+export type ResourceAnnotationRecord = typeof resourceAnnotations.$inferSelect;
+export type ResourceAnnotationInsert = typeof resourceAnnotations.$inferInsert;

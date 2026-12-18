@@ -4,11 +4,13 @@ import { data } from "react-router";
 import Attribute from "~/components/attribute";
 import Button from "~/components/button";
 import Link from "~/components/link";
+import MetadataDialog from "~/components/metadata-dialog";
 import PageHeader from "~/components/page-header";
 import Section, { SettingList } from "~/components/section";
 import StatusCircle from "~/components/status-circle";
 import {
   agentsContext,
+  annotationsContext,
   authContext,
   headscaleConfigContext,
   headscaleContext,
@@ -17,6 +19,7 @@ import {
 } from "~/server/context";
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
 import { Capabilities } from "~/server/web/roles";
+import { resolveMachineAnnotation } from "~/utils/annotations";
 import { getOSInfo, getTSVersion } from "~/utils/host-info";
 import { extractTagOwnerTags, isNoExpiry, mapNodes, sortAssignableTags } from "~/utils/node-info";
 import { toastClientAction } from "~/utils/toast";
@@ -71,6 +74,14 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const supportsDisablingKeyExpiry = headscale.capabilities.keyExpiryCanBeDisabled;
   const agentSync = agents?.lastSync();
   const policy = policyResult.status === "fulfilled" ? policyResult.value.policy : undefined;
+  const annotationService = context.get(annotationsContext);
+  const owner = node.user && !isTaggedDevicesUser(node.user) ? node.user : undefined;
+  const [machineAnnotation, ownerAnnotation, existingGroups] = await Promise.all([
+    annotationService.get("machine", node.id),
+    owner ? annotationService.get("headscale_user", owner.id) : Promise.resolve(undefined),
+    annotationService.listGroups(),
+  ]);
+  const annotation = resolveMachineAnnotation(machineAnnotation, ownerAnnotation?.groups);
 
   return {
     access: auth.nodeAccess(principal, node),
@@ -81,6 +92,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
           nodeKey: agents?.agentNodeKey(),
         }
       : undefined,
+    annotation,
+    existingGroups,
     existingTags: sortAssignableTags(nodes, policy),
     // `undefined` keeps the tag dialog from flagging every tag as undeclared.
     policyTags: extractTagOwnerTags(policy),
@@ -101,6 +114,8 @@ export const clientAction = toastClientAction;
 export default function Page({
   loaderData: {
     access,
+    annotation,
+    existingGroups,
     node,
     tags,
     users,
@@ -114,6 +129,7 @@ export default function Page({
   },
 }: Route.ComponentProps) {
   const [showRouting, setShowRouting] = useState(false);
+  const [showMetadata, setShowMetadata] = useState(false);
 
   const uiTags = useMemo(() => {
     const tags = uiTagsForNode(node, agent?.nodeKey === node.nodeKey);
@@ -143,6 +159,7 @@ export default function Page({
             isFullButton
             magic={magic}
             node={node}
+            onEditMetadata={access === "full" ? () => setShowMetadata(true) : undefined}
             users={users}
             supportsNodeOwnerChange={supportsNodeOwnerChange}
             supportsDisablingKeyExpiry={supportsDisablingKeyExpiry}
@@ -168,6 +185,18 @@ export default function Page({
           </span>
         }
       />
+      {access === "full" && showMetadata && (
+        <MetadataDialog
+          existingGroups={existingGroups}
+          groups={annotation?.groups ?? []}
+          id={node.id}
+          idField="node_id"
+          isOpen={showMetadata}
+          note={annotation?.note ?? null}
+          onOpenChange={setShowMetadata}
+          title={`Groups and note for ${node.givenName}`}
+        />
+      )}
       <Routes isOpen={showRouting} node={node} setIsOpen={setShowRouting} />
       <Section
         action={
@@ -211,6 +240,13 @@ export default function Page({
         <SettingList>
           <Attribute name="Owner" value={node.user ? getUserDisplayName(node.user) : "Tag-owned"} />
           <Attribute name="Machine name" value={node.givenName} />
+          <Attribute
+            name="Groups"
+            value={
+              annotation && annotation.groups.length > 0 ? annotation.groups.join(", ") : "None"
+            }
+          />
+          <Attribute name="Note" value={annotation?.note ?? "None"} />
           <Attribute
             name="OS hostname"
             tooltip="Published by the machine's operating system and used as the default machine name."

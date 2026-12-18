@@ -2,6 +2,7 @@ import { redirect } from "react-router";
 import * as v from "valibot";
 
 import {
+  annotationsContext,
   authContext,
   headscaleContext,
   headscaleLiveStoreContext,
@@ -11,6 +12,7 @@ import { isDataWithApiError } from "~/server/headscale/api/error-client";
 import { nodesResource } from "~/server/headscale/live-store";
 import { ActionError, createAction } from "~/server/web/actions";
 import { Capabilities } from "~/server/web/roles";
+import { normalizeAnnotationInput } from "~/utils/annotations";
 import { invalid, list, ok } from "~/utils/form";
 import { normalizeRegistrationKey } from "~/utils/register-key";
 
@@ -34,10 +36,12 @@ const nodeIds = v.pipe(
   v.check((ids) => ids.length > 0, "Select at least one machine."),
 );
 const tags = splitList;
+const optionalNote = v.optional(v.string(), "");
 
 export const machineAction = createAction({
   async setup({ request, context }) {
     const { principal, api } = await context.get(requestApiContext)(request);
+    const annotations = context.get(annotationsContext);
     const auth = context.get(authContext);
     const liveStore = context.get(headscaleLiveStoreContext);
     const { capabilities } = context.get(headscaleContext);
@@ -62,6 +66,7 @@ export const machineAction = createAction({
     return {
       principal,
       api,
+      annotations,
       capabilities,
       requireNode,
       refresh: () => liveStore.refresh(nodesResource, api),
@@ -99,9 +104,10 @@ export const machineAction = createAction({
     },
     delete: {
       fields: { node_id: nodeId },
-      async handler(input, { api, requireNode, refresh }) {
+      async handler(input, { api, annotations, requireNode, refresh }) {
         const node = await requireNode(input.node_id);
         await api.nodes.delete(node.id);
+        await annotations.remove("machine", node.id);
         await refresh();
         return redirect("/machines");
       },
@@ -141,6 +147,20 @@ export const machineAction = createAction({
         await api.nodes.setTags(node.id, tags);
         await refresh();
         return ok("Tags updated");
+      },
+    },
+    update_metadata: {
+      capability: Capabilities.write_machines,
+      fields: { node_id: nodeId, groups: list(), note: optionalNote },
+      async handler(input, { annotations, requireNode }) {
+        const node = await requireNode(input.node_id);
+        const parsed = normalizeAnnotationInput(input.groups, input.note);
+        if (!parsed.ok) {
+          return invalid({ form: parsed.error });
+        }
+
+        await annotations.update("machine", node.id, parsed.annotation);
+        return ok("Groups and note updated");
       },
     },
     update_routes: {
@@ -189,9 +209,10 @@ export const machineAction = createAction({
     },
     batch_delete: {
       fields: { node_ids: nodeIds },
-      async handler(input, { api, requireNode, refresh }) {
+      async handler(input, { api, annotations, requireNode, refresh }) {
         const nodes = await Promise.all(input.node_ids.map((id) => requireNode(id)));
         await Promise.all(nodes.map((node) => api.nodes.delete(node.id)));
+        await Promise.all(nodes.map((node) => annotations.remove("machine", node.id)));
         await refresh();
         return ok(`${nodes.length} ${nodes.length === 1 ? "machine" : "machines"} removed`);
       },
