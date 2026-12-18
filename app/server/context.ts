@@ -4,6 +4,7 @@ import { createContext, RouterContextProvider } from "react-router";
 
 import log from "~/utils/log";
 
+import { createAnnotationService } from "./annotations";
 import { createAuditService } from "./audit";
 import { createLocalAdminService, type LocalAdminService } from "./auth/local-admin";
 import type { HeadplaneConfig } from "./config/config-schema";
@@ -20,6 +21,7 @@ import { createJwtAuthService, type JwtAuthService } from "./web/jwt-auth";
 
 export type AppContext = Awaited<ReturnType<typeof createAppContext>>;
 export const agentsContext = createContext<AppContext["agents"]>();
+export const annotationsContext = createContext<AppContext["annotations"]>();
 export const appConfigContext = createContext<AppContext["config"]>();
 export const auditContext = createContext<AppContext["audit"]>();
 export const authContext = createContext<AppContext["auth"]>();
@@ -36,6 +38,7 @@ export const requestApiContext = createContext<AppContext["apiForRequest"]>();
 
 export async function createAppContext(config: HeadplaneConfig) {
   const db = await createDbClient(join(config.server.data_path, "hp_persist.db"));
+  const annotations = createAnnotationService(db);
   const audit = createAuditService(db);
   const headscale = await createHeadscale({
     url: config.headscale.url,
@@ -129,6 +132,7 @@ export async function createAppContext(config: HeadplaneConfig) {
   return {
     config,
     db,
+    annotations,
     audit,
     jwtAuth,
     headscale,
@@ -185,6 +189,7 @@ export function buildJwtAuth(
 export function createRouterContext(ctx: AppContext) {
   const context = new RouterContextProvider();
   context.set(agentsContext, ctx.agents);
+  context.set(annotationsContext, ctx.annotations);
   context.set(appConfigContext, ctx.config);
   context.set(auditContext, ctx.audit);
   context.set(authContext, ctx.auth);

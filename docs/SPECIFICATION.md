@@ -54,6 +54,10 @@ functionality of the official Tailscale admin console.
   registration QR code. The QR payload must have the supported type and
   version, a valid server URL, an auth ID, and an unexpired timestamp before
   Headplane submits it to Headscale.
+- **FR-2.8**: Machines can be classified with custom groups and edited with a
+  free-form note from the Machines list and machine detail page. Both values
+  are stored in Headplane's SQLite database, persist across reloads and
+  restarts, and do not change Headscale tags or ACL policy.
 
 ### FR-3: Users
 
@@ -62,6 +66,9 @@ functionality of the official Tailscale admin console.
 - **FR-3.2**: Usernames are validated before creation/rename so that
   Headplane does not accept names Headscale allows but ACL policy can never
   match.
+- **FR-3.3**: Headscale users can be classified with custom groups and edited
+  with a free-form note from the Users page, stored in Headplane's SQLite
+  database and separate from ACL policy groups, tags, and access rules.
 
 ### FR-4: Access Control Lists
 

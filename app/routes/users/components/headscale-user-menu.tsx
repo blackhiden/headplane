@@ -11,6 +11,7 @@ import type { UnlinkedHeadscaleUser } from "../overview";
 interface HeadscaleUserMenuProps {
   user: UnlinkedHeadscaleUser;
   canEditGroups?: boolean;
+  onEditMetadata?: () => void;
   policyGroups?: string[];
   policyHasComments?: boolean;
 }
@@ -20,6 +21,7 @@ type Modal = "rename" | "groups" | "delete" | null;
 export default function HeadscaleUserMenu({
   user,
   canEditGroups,
+  onEditMetadata,
   policyGroups,
   policyHasComments,
 }: HeadscaleUserMenuProps) {
@@ -72,8 +74,9 @@ export default function HeadscaleUserMenu({
         </MenuTrigger>
         <MenuContent>
           {canRename && <MenuItem onClick={() => setModal("rename")}>Rename</MenuItem>}
-          {canEditGroups && <MenuItem onClick={() => setModal("groups")}>Edit groups</MenuItem>}
-          {(canRename || canEditGroups) && <MenuSeparator />}
+          {onEditMetadata && <MenuItem onClick={onEditMetadata}>Edit groups &amp; note</MenuItem>}
+          {canEditGroups && <MenuItem onClick={() => setModal("groups")}>Edit ACL groups</MenuItem>}
+          {(canRename || canEditGroups || onEditMetadata) && <MenuSeparator />}
           <MenuItem variant="danger" onClick={() => setModal("delete")}>
             Delete
           </MenuItem>

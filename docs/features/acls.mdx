@@ -79,8 +79,14 @@ it. The tag dialog on the **Machines** page flags such tags with a warning and
 links back here.
 
 Group membership can also be edited from the **Users** page: the row menu has an
-**Edit groups** entry, and the groups a user belongs to are shown under their
+**Edit ACL groups** entry, and the groups a user belongs to are shown under their
 name. Both surfaces write to the same `groups` section of the policy.
+
+> ACL groups are separate from the custom **Groups** and **Note** shown in the
+> Groups and Note columns of the **Machines** and **Users** pages. Custom groups
+> and notes are stored in Headplane's own database for classification, are
+> editable through **Edit groups & note** or by clicking the column, and never
+> change the ACL policy or tailnet access.
 
 ## Editing the file directly
 

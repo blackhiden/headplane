@@ -353,6 +353,27 @@ describe("with the policy in a file", () => {
   });
 });
 
+describe("groups and notes", () => {
+  test("saves custom groups and notes for Headscale users", async () => {
+    const user = await tailnet.user(name("grouped"));
+    const result = await act({
+      intent: "update_metadata",
+      headscale_user_id: user.id,
+      groups: ["Office", "Personal Server"],
+      note: "Owns the office server.",
+    });
+    expect(statusOf(result)).toBe(200);
+
+    const data = (await app.call(loader, "/users", { as: owner.cookie })) as LoaderData;
+    const unlinked = data.unlinkedHeadscaleUsers.find((entry) => entry.id === user.id)!;
+    expect(unlinked.annotation).toEqual({
+      groups: ["Office", "Personal Server"],
+      note: "Owns the office server.",
+    });
+    expect(data.existingGroups).toEqual(["Office", "Personal Server"]);
+  });
+});
+
 test("lists Headplane accounts while Headscale is unreachable", async () => {
   await using offline = await createTestApp({
     headscale: { url: "http://127.0.0.1:1", apiKey: "unused" },

@@ -1,6 +1,11 @@
 import * as v from "valibot";
 
-import { authContext, headscaleLiveStoreContext, requestApiContext } from "~/server/context";
+import {
+  annotationsContext,
+  authContext,
+  headscaleLiveStoreContext,
+  requestApiContext,
+} from "~/server/context";
 import type { HeadscaleClient } from "~/server/headscale/api";
 import { isDataWithApiError } from "~/server/headscale/api/error-client";
 import { usersResource } from "~/server/headscale/live-store";
@@ -8,6 +13,7 @@ import { ActionError, createAction } from "~/server/web/actions";
 import { type AuthService, isUserPrincipal } from "~/server/web/auth";
 import { Capabilities, Roles, type Role } from "~/server/web/roles";
 import { isValidGroupName, parsePolicy, serializePolicy, setUserGroups } from "~/utils/acl-policy";
+import { normalizeAnnotationInput } from "~/utils/annotations";
 import { invalid, list, ok } from "~/utils/form";
 
 import { username } from "./schemas";
@@ -18,6 +24,7 @@ const optionalText = v.pipe(
   v.trim(),
   v.transform((value) => value || undefined),
 );
+const optionalNote = v.optional(v.string(), "");
 
 // Bulk dialogs submit a comma-separated list in a single form field.
 const userIds = v.pipe(
@@ -47,6 +54,7 @@ export const userAction = createAction({
     return {
       principal,
       api,
+      annotations: context.get(annotationsContext),
       auth: context.get(authContext),
       refresh: () => liveStore.refresh(usersResource, api),
     };
@@ -67,17 +75,19 @@ export const userAction = createAction({
     },
     delete: {
       fields: { headscale_user_id: id },
-      async handler(input, { api, auth, refresh }) {
+      async handler(input, { api, annotations, auth, refresh }) {
         await deleteHeadscaleUser(api, auth, input.headscale_user_id);
+        await annotations.remove("headscale_user", input.headscale_user_id);
         await refresh();
         return ok("User deleted");
       },
     },
     batch_delete: {
       fields: { user_ids: userIds },
-      async handler(input, { api, auth, refresh }) {
+      async handler(input, { api, annotations, auth, refresh }) {
         for (const userId of input.user_ids) {
           await deleteHeadscaleUser(api, auth, userId);
+          await annotations.remove("headscale_user", userId);
         }
 
         await refresh();
@@ -207,6 +217,23 @@ export const userAction = createAction({
         }
 
         return ok("Groups updated");
+      },
+    },
+    update_metadata: {
+      fields: { headscale_user_id: id, groups: list(), note: optionalNote },
+      async handler(input, { api, annotations }) {
+        const parsed = normalizeAnnotationInput(input.groups, input.note);
+        if (!parsed.ok) {
+          return invalid({ form: parsed.error });
+        }
+
+        const [user] = await api.users.list({ id: input.headscale_user_id });
+        if (!user || user.id !== input.headscale_user_id) {
+          throw new ActionError("This user no longer exists.", 404);
+        }
+
+        await annotations.update("headscale_user", user.id, parsed.annotation);
+        return ok("Groups and note updated");
       },
     },
   },

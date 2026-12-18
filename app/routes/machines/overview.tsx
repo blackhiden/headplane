@@ -10,6 +10,7 @@ import PageError from "~/components/page-error";
 import Tooltip from "~/components/tooltip";
 import {
   agentsContext,
+  annotationsContext,
   appConfigContext,
   authContext,
   headscaleConfigContext,
@@ -74,6 +75,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 
   const magic = headscaleConfig.getMagicDNSBaseDomain();
+  const annotations = context.get(annotationsContext);
+  const [nodeAnnotations, existingGroups] = await Promise.all([
+    annotations.list("machine"),
+    annotations.listGroups(),
+  ]);
 
   const agents = agentsFeature.state === "enabled" ? agentsFeature.value : undefined;
   let stats;
@@ -107,6 +113,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         }
       : undefined,
     access: Object.fromEntries(nodes.map((node) => [node.id, auth.nodeAccess(principal, node)])),
+    annotations: Object.fromEntries(nodeAnnotations),
+    existingGroups,
     existingTags: sortAssignableTags(nodes, policy),
     latestVersion: agents ? latestTailscaleVersion() : undefined,
     // `undefined` keeps the tag dialog from flagging every tag as undeclared.
@@ -559,6 +567,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                   </button>
                 </th>
               ) : undefined}
+              <th className="pb-2 text-xs font-bold uppercase">Groups</th>
+              <th className="pb-2 text-xs font-bold uppercase">Note</th>
               <th
                 aria-sort={
                   sortField === "lastSeen"
@@ -592,7 +602,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
           <tbody className={cn("divide-y divide-line align-top", "border-t border-line")}>
             {filteredAndSortedNodes.length === 0 ? (
               <tr>
-                <td colSpan={loaderData.agent !== undefined ? 7 : 6}>
+                <td colSpan={loaderData.agent !== undefined ? 9 : 8}>
                   <EmptyState
                     variant="filtered"
                     title="No machines found"
@@ -611,6 +621,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
             ) : (
               filteredAndSortedNodes.map((node) => (
                 <MachineRow
+                  annotation={loaderData.annotations[node.id]}
+                  existingGroups={loaderData.existingGroups}
                   existingTags={loaderData.existingTags}
                   isAgent={
                     loaderData.agent !== undefined

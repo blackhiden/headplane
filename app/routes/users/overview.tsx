@@ -8,6 +8,7 @@ import Link from "~/components/link";
 import PageError from "~/components/page-error";
 import PageHeader from "~/components/page-header";
 import {
+  annotationsContext,
   appConfigContext,
   authContext,
   headscaleConfigContext,
@@ -20,6 +21,7 @@ import { Capabilities, Roles } from "~/server/web/roles";
 import type { Role } from "~/server/web/roles";
 import type { Machine, User } from "~/types";
 import { groupsForUser, parsePolicy } from "~/utils/acl-policy";
+import type { ResourceAnnotation } from "~/utils/annotations";
 import cn from "~/utils/cn";
 import log from "~/utils/log";
 import { getUserDisplayName } from "~/utils/user";
@@ -45,11 +47,13 @@ export interface HeadplaneUserData {
   machines: Machine[];
   profilePicUrl?: string;
   groups: string[];
+  annotation?: ResourceAnnotation;
 }
 
 export interface UnlinkedHeadscaleUser extends User {
   machines: Machine[];
   groups: string[];
+  annotation?: ResourceAnnotation;
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -68,6 +72,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 
   const writablePermission = await auth.can(principal, Capabilities.write_users);
+
+  const annotationService = context.get(annotationsContext);
+  const [annotationsByUser, existingGroups] = await Promise.all([
+    annotationService.list("headscale_user"),
+    annotationService.listGroups(),
+  ]);
 
   // Primary data: Headplane users from the database (always available)
   const hpUsers = await auth.listUsers();
@@ -134,6 +144,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     .map((hp) => {
       const hsUser = hp.headscale_user_id ? hsUserMap.get(hp.headscale_user_id) : undefined;
       const machines = hsUser ? nodes.filter((n) => n.user?.id === hsUser.id) : [];
+      const hsUserId = hsUser?.id ?? hp.headscale_user_id ?? undefined;
 
       return {
         id: hp.id,
@@ -150,6 +161,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           ? resolveProfilePic(hsUser.email, hsUser.profilePicUrl)
           : resolveProfilePic(hp.email ?? undefined),
         groups: hsUser ? (groupsByUser.get(hsUser.name) ?? []) : [],
+        annotation: hsUserId ? annotationsByUser.get(hsUserId) : undefined,
       };
     });
 
@@ -163,6 +175,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       machines: nodes.filter((n) => n.user?.id === u.id),
       profilePicUrl: resolveProfilePic(u.email, u.profilePicUrl),
       groups: groupsByUser.get(u.name) ?? [],
+      annotation: annotationsByUser.get(u.id),
     }));
 
   // Build linkable Headscale users for admin link dialog
@@ -180,6 +193,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     writable: writablePermission,
     canEditGroups:
       writablePermission && auth.can(principal, Capabilities.write_policy) && policyWritable,
+    existingGroups,
     policyGroups,
     policyHasComments,
     currentUserId: isUserPrincipal(principal) ? principal.user.id : undefined,
@@ -340,7 +354,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] table-auto rounded-lg">
+            <table className="w-full min-w-[880px] table-auto rounded-lg">
               <thead className="text-muted">
                 <tr className="px-0.5 text-left">
                   <th className="w-10 pb-2">
@@ -360,6 +374,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                   <th className="pb-2 text-xs font-bold uppercase">Role</th>
                   <th className="pb-2 text-xs font-bold uppercase">Last Login</th>
                   <th className="pb-2 text-xs font-bold uppercase">Status</th>
+                  <th className="pb-2 text-xs font-bold uppercase">Groups</th>
+                  <th className="pb-2 text-xs font-bold uppercase">Note</th>
                   <th className="w-12 pb-2">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -369,6 +385,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                 {loaderData.headplaneUsers.map((user) => (
                   <HeadplaneUserRow
                     canEditGroups={loaderData.canEditGroups}
+                    existingGroups={loaderData.existingGroups}
                     isSelected={
                       user.linkedHeadscaleUser
                         ? selectedIds.has(user.linkedHeadscaleUser.id)
@@ -382,6 +399,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                     policyGroups={loaderData.policyGroups}
                     policyHasComments={loaderData.policyHasComments}
                     user={user}
+                    writable={loaderData.writable}
                   />
                 ))}
               </tbody>
@@ -403,7 +421,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
             writable={loaderData.writable}
           />
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] table-auto rounded-lg">
+            <table className="w-full min-w-[880px] table-auto rounded-lg">
               <thead className="text-muted">
                 <tr className="px-0.5 text-left">
                   <th className="w-10 pb-2">
@@ -422,6 +440,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                   <th className="pb-2 text-xs font-bold uppercase">User</th>
                   <th className="pb-2 text-xs font-bold uppercase">Created At</th>
                   <th className="pb-2 text-xs font-bold uppercase">Status</th>
+                  <th className="pb-2 text-xs font-bold uppercase">Groups</th>
+                  <th className="pb-2 text-xs font-bold uppercase">Note</th>
                   <th className="w-12 pb-2">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -431,6 +451,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                 {loaderData.unlinkedHeadscaleUsers.map((user) => (
                   <HeadscaleUserRow
                     canEditGroups={loaderData.canEditGroups}
+                    existingGroups={loaderData.existingGroups}
                     isSelected={selectedIds.has(user.id)}
                     key={user.id}
                     onToggleSelect={toggleSelect}
