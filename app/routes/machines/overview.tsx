@@ -21,6 +21,7 @@ import {
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
 import { latestTailscaleVersion } from "~/server/tailscale-release";
 import { Capabilities } from "~/server/web/roles";
+import { resolveMachineAnnotation, type ResourceAnnotation } from "~/utils/annotations";
 import cn from "~/utils/cn";
 import { formatOS } from "~/utils/host-info";
 import {
@@ -30,6 +31,7 @@ import {
   sortAssignableTags,
   type PopulatedNode,
 } from "~/utils/node-info";
+import { isTaggedDevicesUser } from "~/utils/user";
 
 import type { Route } from "./+types/overview";
 import BulkActions from "./components/bulk-actions";
@@ -75,11 +77,25 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 
   const magic = headscaleConfig.getMagicDNSBaseDomain();
-  const annotations = context.get(annotationsContext);
-  const [nodeAnnotations, existingGroups] = await Promise.all([
-    annotations.list("machine"),
-    annotations.listGroups(),
+  const annotationService = context.get(annotationsContext);
+  const [nodeAnnotations, userAnnotations, existingGroups] = await Promise.all([
+    annotationService.list("machine"),
+    annotationService.list("headscale_user"),
+    annotationService.listGroups(),
   ]);
+  const annotations: Record<string, ResourceAnnotation> = Object.fromEntries(nodeAnnotations);
+  for (const node of nodes) {
+    const ownerGroups =
+      node.user && !isTaggedDevicesUser(node.user)
+        ? userAnnotations.get(node.user.id)?.groups
+        : undefined;
+    const annotation = resolveMachineAnnotation(nodeAnnotations.get(node.id), ownerGroups);
+    if (annotation) {
+      annotations[node.id] = annotation;
+    } else {
+      delete annotations[node.id];
+    }
+  }
 
   const agents = agentsFeature.state === "enabled" ? agentsFeature.value : undefined;
   let stats;
@@ -113,7 +129,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         }
       : undefined,
     access: Object.fromEntries(nodes.map((node) => [node.id, auth.nodeAccess(principal, node)])),
-    annotations: Object.fromEntries(nodeAnnotations),
+    annotations,
     existingGroups,
     existingTags: sortAssignableTags(nodes, policy),
     latestVersion: agents ? latestTailscaleVersion() : undefined,
@@ -165,6 +181,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
   const {
     filterUser,
     filterTag,
+    filterGroup,
     filterStatus,
     filterRoute,
     filterOS,
@@ -201,6 +218,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
         (filterUser === null ||
           (filterUser === "tag-owned" ? !node.user : node.user?.name === filterUser)) &&
         (filterTag === null || (node.tags?.includes(filterTag) ?? false)) &&
+        (filterGroup === null ||
+          (loaderData.annotations[node.id]?.groups.includes(filterGroup) ?? false)) &&
         (filterStatus === null || STATUS_MATCH[filterStatus](node)) &&
         (filterRoute === null || ROUTE_MATCH[filterRoute](node)) &&
         (filterOS === null || formatOS(node.hostInfo?.OS) === filterOS) &&
@@ -268,9 +287,11 @@ export default function Page({ loaderData }: Route.ComponentProps) {
     return nodes;
   }, [
     loaderData.populatedNodes,
+    loaderData.annotations,
     searchQuery,
     filterUser,
     filterTag,
+    filterGroup,
     filterStatus,
     filterRoute,
     filterOS,
@@ -335,7 +356,16 @@ export default function Page({ loaderData }: Route.ComponentProps) {
   // never silently apply to machines the user can no longer see.
   useEffect(() => {
     setSelectedIds(new Set());
-  }, [searchQuery, filterUser, filterTag, filterStatus, filterRoute, filterOS, filterExpiry]);
+  }, [
+    searchQuery,
+    filterUser,
+    filterTag,
+    filterGroup,
+    filterStatus,
+    filterRoute,
+    filterOS,
+    filterExpiry,
+  ]);
 
   const scanQRClassName = cn(
     "inline-flex w-fit items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm",
@@ -438,7 +468,11 @@ export default function Page({ loaderData }: Route.ComponentProps) {
             </button>
           )}
         </div>
-        <MachineFilters users={loaderData.users} populatedNodes={loaderData.populatedNodes} />
+        <MachineFilters
+          groups={loaderData.existingGroups}
+          populatedNodes={loaderData.populatedNodes}
+          users={loaderData.users}
+        />
         <span className="text-faint ml-auto text-sm whitespace-nowrap">
           {searchQuery || hasActiveFilters
             ? `Showing ${filteredAndSortedNodes.length} of ${loaderData.populatedNodes.length} machines`

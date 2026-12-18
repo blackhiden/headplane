@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 
 import Callout from "~/components/callout";
 import EmptyState from "~/components/empty-state";
+import FilterDropdown from "~/components/filter-dropdown";
 import Link from "~/components/link";
 import PageError from "~/components/page-error";
 import PageHeader from "~/components/page-header";
@@ -210,7 +212,46 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export const action = userAction;
 
 export default function Page({ loaderData }: Route.ComponentProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const filterGroup = searchParams.get("group");
+
+  const setFilterGroup = useCallback(
+    (group: string | null) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (group === null) next.delete("group");
+        else next.set("group", group);
+        return next;
+      });
+    },
+    [setSearchParams],
+  );
+
+  const unlinkedGroupOptions = useMemo(() => {
+    const groups = new Set<string>();
+    for (const user of loaderData.unlinkedHeadscaleUsers) {
+      for (const group of user.annotation?.groups ?? []) {
+        groups.add(group);
+      }
+    }
+    return [...groups]
+      .sort((a, b) => a.localeCompare(b))
+      .map((group) => ({
+        value: group,
+        label: group,
+      }));
+  }, [loaderData.unlinkedHeadscaleUsers]);
+
+  const filteredUnlinkedUsers = useMemo(
+    () =>
+      filterGroup === null
+        ? loaderData.unlinkedHeadscaleUsers
+        : loaderData.unlinkedHeadscaleUsers.filter((user) =>
+            user.annotation?.groups.includes(filterGroup),
+          ),
+    [filterGroup, loaderData.unlinkedHeadscaleUsers],
+  );
 
   const headplaneSelectableIds = useMemo(
     () =>
@@ -220,8 +261,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
     [loaderData.headplaneUsers],
   );
   const unlinkedSelectableIds = useMemo(
-    () => loaderData.unlinkedHeadscaleUsers.map((user) => user.id),
-    [loaderData.unlinkedHeadscaleUsers],
+    () => filteredUnlinkedUsers.map((user) => user.id),
+    [filteredUnlinkedUsers],
   );
   const availableIds = useMemo(
     () => [...headplaneSelectableIds, ...unlinkedSelectableIds],
@@ -248,13 +289,13 @@ export default function Page({ loaderData }: Route.ComponentProps) {
   );
   const selectableUnlinkedUsers = useMemo<BulkUserTarget[]>(
     () =>
-      loaderData.unlinkedHeadscaleUsers.map((user) => ({
+      filteredUnlinkedUsers.map((user) => ({
         id: user.id,
         name: user.displayName || user.name || user.id,
         machineCount: user.machines.length,
         disabled: user.disabled ?? false,
       })),
-    [loaderData.unlinkedHeadscaleUsers],
+    [filteredUnlinkedUsers],
   );
 
   const selectedHeadplaneUsers = useMemo(
@@ -410,11 +451,23 @@ export default function Page({ loaderData }: Route.ComponentProps) {
 
       {!loaderData.apiError && loaderData.unlinkedHeadscaleUsers.length > 0 && (
         <section className="mt-10">
-          <h2 className="mb-1 text-lg font-medium">Unlinked Headscale Users</h2>
-          <p className="text-muted mb-3 text-sm">
-            These Headscale users are not linked to a Headplane account. Select them to delete,
-            disable, or enable them in Headscale.
-          </p>
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="mb-1 text-lg font-medium">Unlinked Headscale Users</h2>
+              <p className="text-muted text-sm">
+                These Headscale users are not linked to a Headplane account. Select them to delete,
+                disable, or enable them in Headscale.
+              </p>
+            </div>
+            {unlinkedGroupOptions.length > 0 && (
+              <FilterDropdown
+                label="Group"
+                onChange={setFilterGroup}
+                options={unlinkedGroupOptions}
+                value={filterGroup}
+              />
+            )}
+          </div>
           <BulkActions
             onClear={clearSelection}
             selectedUsers={selectedUnlinkedUsers}
@@ -448,19 +501,36 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                 </tr>
               </thead>
               <tbody className={cn("divide-y divide-line align-top", "border-t border-line")}>
-                {loaderData.unlinkedHeadscaleUsers.map((user) => (
-                  <HeadscaleUserRow
-                    canEditGroups={loaderData.canEditGroups}
-                    existingGroups={loaderData.existingGroups}
-                    isSelected={selectedIds.has(user.id)}
-                    key={user.id}
-                    onToggleSelect={toggleSelect}
-                    policyGroups={loaderData.policyGroups}
-                    policyHasComments={loaderData.policyHasComments}
-                    user={user}
-                    writable={loaderData.writable}
-                  />
-                ))}
+                {filteredUnlinkedUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={7}>
+                      <EmptyState
+                        variant="filtered"
+                        title="No unlinked users found"
+                        description="No unlinked Headscale users match this group. Clear the filter to see them all."
+                        action={{
+                          label: "Clear filter",
+                          onClick: () => setFilterGroup(null),
+                          variant: "light",
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  filteredUnlinkedUsers.map((user) => (
+                    <HeadscaleUserRow
+                      canEditGroups={loaderData.canEditGroups}
+                      existingGroups={loaderData.existingGroups}
+                      isSelected={selectedIds.has(user.id)}
+                      key={user.id}
+                      onToggleSelect={toggleSelect}
+                      policyGroups={loaderData.policyGroups}
+                      policyHasComments={loaderData.policyHasComments}
+                      user={user}
+                      writable={loaderData.writable}
+                    />
+                  ))
+                )}
               </tbody>
             </table>
           </div>

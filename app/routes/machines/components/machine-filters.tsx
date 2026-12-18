@@ -1,7 +1,7 @@
-import { ChevronDown, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { JSX } from "react";
 
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "~/components/menu";
+import FilterDropdown from "~/components/filter-dropdown";
 import type { User } from "~/types/User";
 import cn from "~/utils/cn";
 import { formatOS } from "~/utils/host-info";
@@ -27,68 +27,21 @@ const EXPIRY_OPTIONS = [
   { value: "never", label: "No expiry" },
 ] as const;
 
-function FilterDropdown({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string | null;
-  options: readonly { value: string; label: string }[];
-  onChange: (value: string | null) => void;
-}): JSX.Element {
-  const activeOption = options.find((o) => o.value === value) ?? null;
-  const isActive = activeOption !== null;
-
-  return (
-    <Menu>
-      <MenuTrigger
-        className={cn(
-          "px-3 py-1.5 rounded-full text-sm font-medium",
-          "border transition-colors",
-          "flex items-center gap-1.5",
-          isActive
-            ? "border-accent/30 bg-accent-subtle text-accent"
-            : "border-line text-muted hover:border-line-strong",
-        )}
-      >
-        {activeOption?.label ?? label}
-        <ChevronDown className="h-3.5 w-3.5" />
-      </MenuTrigger>
-      <MenuContent>
-        {options.map((option) => (
-          <MenuItem
-            key={option.value}
-            onClick={() => onChange(value === option.value ? null : option.value)}
-          >
-            {option.value === value ? (
-              <span className="text-accent font-medium">{option.label}</span>
-            ) : (
-              option.label
-            )}
-          </MenuItem>
-        ))}
-        {isActive && (
-          <>
-            <MenuSeparator />
-            <MenuItem onClick={() => onChange(null)}>Clear filter</MenuItem>
-          </>
-        )}
-      </MenuContent>
-    </Menu>
-  );
-}
-
 interface MachineFiltersProps {
   users: User[];
   populatedNodes: PopulatedNode[];
+  groups: string[];
 }
 
-export function MachineFilters({ users, populatedNodes }: MachineFiltersProps): JSX.Element {
+export function MachineFilters({
+  users,
+  populatedNodes,
+  groups,
+}: MachineFiltersProps): JSX.Element {
   const {
     filterUser,
     filterTag,
+    filterGroup,
     filterStatus,
     filterRoute,
     filterOS,
@@ -121,6 +74,14 @@ export function MachineFilters({ users, populatedNodes }: MachineFiltersProps): 
           onChange={(v) => setParam("user", v)}
           options={userOptions}
           value={filterUser}
+        />
+      )}
+      {groups.length > 0 && (
+        <FilterDropdown
+          label="Group"
+          onChange={(v) => setParam("group", v)}
+          options={groups.map((group) => ({ value: group, label: group }))}
+          value={filterGroup}
         />
       )}
       {tagOptions.length > 0 && (

@@ -86,7 +86,8 @@ name. Both surfaces write to the same `groups` section of the policy.
 > Groups and Note columns of the **Machines** and **Users** pages. Custom groups
 > and notes are stored in Headplane's own database for classification, are
 > editable through **Edit groups & note** or by clicking the column, and never
-> change the ACL policy or tailnet access.
+> change the ACL policy or tailnet access. A machine without its own custom
+> groups inherits the custom groups of its owning Headscale user until edited.
 
 ## Editing the file directly
 

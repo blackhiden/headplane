@@ -19,6 +19,7 @@ import {
 } from "~/server/context";
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
 import { Capabilities } from "~/server/web/roles";
+import { resolveMachineAnnotation } from "~/utils/annotations";
 import { getOSInfo, getTSVersion } from "~/utils/host-info";
 import { extractTagOwnerTags, isNoExpiry, mapNodes, sortAssignableTags } from "~/utils/node-info";
 import { toastClientAction } from "~/utils/toast";
@@ -73,11 +74,14 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const supportsDisablingKeyExpiry = headscale.capabilities.keyExpiryCanBeDisabled;
   const agentSync = agents?.lastSync();
   const policy = policyResult.status === "fulfilled" ? policyResult.value.policy : undefined;
-  const annotations = context.get(annotationsContext);
-  const [annotation, existingGroups] = await Promise.all([
-    annotations.get("machine", node.id),
-    annotations.listGroups(),
+  const annotationService = context.get(annotationsContext);
+  const owner = node.user && !isTaggedDevicesUser(node.user) ? node.user : undefined;
+  const [machineAnnotation, ownerAnnotation, existingGroups] = await Promise.all([
+    annotationService.get("machine", node.id),
+    owner ? annotationService.get("headscale_user", owner.id) : Promise.resolve(undefined),
+    annotationService.listGroups(),
   ]);
+  const annotation = resolveMachineAnnotation(machineAnnotation, ownerAnnotation?.groups);
 
   return {
     access: auth.nodeAccess(principal, node),

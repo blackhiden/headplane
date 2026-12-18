@@ -7,6 +7,7 @@ import {
   NOTE_RULE,
   isValidGroupName,
   normalizeAnnotationInput,
+  resolveMachineAnnotation,
 } from "~/utils/annotations";
 
 describe("isValidGroupName", () => {
@@ -20,6 +21,34 @@ describe("isValidGroupName", () => {
     expect(isValidGroupName("   ")).toBe(false);
     expect(isValidGroupName("a".repeat(MAX_GROUP_LENGTH + 1))).toBe(false);
     expect(isValidGroupName("Office\nServers")).toBe(false);
+  });
+});
+
+describe("resolveMachineAnnotation", () => {
+  test("inherits the owner's groups while the machine has none", () => {
+    expect(resolveMachineAnnotation({ groups: [], note: "Own note" }, ["Office"])).toEqual({
+      groups: ["Office"],
+      note: "Own note",
+    });
+    expect(resolveMachineAnnotation(undefined, ["Office", "Personal Server"])).toEqual({
+      groups: ["Office", "Personal Server"],
+      note: null,
+    });
+  });
+
+  test("keeps the machine's own groups over the owner's", () => {
+    expect(resolveMachineAnnotation({ groups: ["Home"], note: null }, ["Office"])).toEqual({
+      groups: ["Home"],
+      note: null,
+    });
+  });
+
+  test("leaves the machine alone when the owner has no groups", () => {
+    expect(resolveMachineAnnotation({ groups: [], note: "Note" }, undefined)).toEqual({
+      groups: [],
+      note: "Note",
+    });
+    expect(resolveMachineAnnotation(undefined, [])).toBeUndefined();
   });
 });
 

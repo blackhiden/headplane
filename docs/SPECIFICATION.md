@@ -57,7 +57,10 @@ functionality of the official Tailscale admin console.
 - **FR-2.8**: Machines can be classified with custom groups and edited with a
   free-form note from the Machines list and machine detail page. Both values
   are stored in Headplane's SQLite database, persist across reloads and
-  restarts, and do not change Headscale tags or ACL policy.
+  restarts, and do not change Headscale tags or ACL policy. A machine without
+  its own groups inherits the custom groups of its owning Headscale user until
+  it is given its own groups. The Machines list can be filtered by custom
+  group.
 
 ### FR-3: Users
 
@@ -68,7 +71,8 @@ functionality of the official Tailscale admin console.
   match.
 - **FR-3.3**: Headscale users can be classified with custom groups and edited
   with a free-form note from the Users page, stored in Headplane's SQLite
-  database and separate from ACL policy groups, tags, and access rules.
+  database and separate from ACL policy groups, tags, and access rules. The
+  Unlinked Headscale Users table can be filtered by custom group.
 
 ### FR-4: Access Control Lists
 

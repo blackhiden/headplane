@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 export interface MachineFilterParams {
   filterUser: string | null;
   filterTag: string | null;
+  filterGroup: string | null;
   filterStatus: "online" | "offline" | "expired" | null;
   filterRoute: "exit-node" | "subnet" | null;
   filterOS: string | null;
@@ -17,6 +18,7 @@ export function useMachineFilterParams(): MachineFilterParams {
 
   const filterUser = searchParams.get("user");
   const filterTag = searchParams.get("tag");
+  const filterGroup = searchParams.get("group");
   const filterStatus = searchParams.get("status") as MachineFilterParams["filterStatus"];
   const filterRoute = searchParams.get("route") as MachineFilterParams["filterRoute"];
   const filterOS = searchParams.get("os");
@@ -25,6 +27,7 @@ export function useMachineFilterParams(): MachineFilterParams {
   const hasActiveFilters =
     filterUser !== null ||
     filterTag !== null ||
+    filterGroup !== null ||
     filterStatus !== null ||
     filterRoute !== null ||
     filterOS !== null ||
@@ -51,6 +54,7 @@ export function useMachineFilterParams(): MachineFilterParams {
   return {
     filterUser,
     filterTag,
+    filterGroup,
     filterStatus,
     filterRoute,
     filterOS,

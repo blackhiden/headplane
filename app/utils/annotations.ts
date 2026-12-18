@@ -3,6 +3,26 @@ export interface ResourceAnnotation {
   note: string | null;
 }
 
+// A machine's own groups override its owner's. While it has none, it inherits
+// the owning Headscale user's custom groups and keeps its own note.
+export function resolveMachineAnnotation(
+  annotation: ResourceAnnotation | undefined,
+  ownerGroups: readonly string[] | undefined,
+): ResourceAnnotation | undefined {
+  if (annotation && annotation.groups.length > 0) {
+    return annotation;
+  }
+
+  if (!ownerGroups || ownerGroups.length === 0) {
+    return annotation;
+  }
+
+  return {
+    groups: [...ownerGroups],
+    note: annotation?.note ?? null,
+  };
+}
+
 export const MAX_GROUP_LENGTH = 40;
 export const MAX_NOTE_LENGTH = 1000;
 
