@@ -21,6 +21,12 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
       "cmd/headplane-reset-local-admin-password.ts",
       "cmd/headplane-migrate-local-admin.ts",
       "app/routes/admin/admin/users/route.tsx",
+      "app/server/annotations.ts",
+      "app/utils/annotations.ts",
+      "app/components/metadata-dialog.tsx",
+      "app/components/metadata-display.tsx",
+      "app/components/textarea.tsx",
+      "drizzle/20261218000000_add_resource_annotations/migration.sql",
       "CODE_GRAPH.md",
       "SCHEMA.md",
       "docs/MERGE-PRESERVATION.md",
@@ -57,6 +63,10 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
       { id: "backend", tokens: ["/api/admin/server-info"] },
       { id: "agent", tokens: ["Fault tolerance and retry logic"] },
       { id: "build-defines", tokens: ["__COMMIT_HASH__", "__BUILD_TIME__"] },
+      {
+        id: "custom-groups-notes",
+        tokens: ["resource_annotations", "resolveMachineAnnotation", "update_metadata"],
+      },
     ];
 
     for (const { id, tokens } of features) {

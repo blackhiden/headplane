@@ -279,6 +279,129 @@ restored in both the app and test configs after every merge.
 
 <!-- HEADPLANE-FORK-FEATURE:END build-defines -->
 
+<!-- HEADPLANE-FORK-FEATURE:START custom-groups-notes -->
+
+### 11. Custom Groups and Notes (`resource_annotations`)
+
+**Status:** Critical fork feature — DO NOT REMOVE
+
+Headplane lets machines and Headscale users carry custom **Groups** and an
+editable **Note** that are stored only in Headplane's SQLite database. They are
+separate from Headscale ACL policy groups and tags: the ACL group editor is
+labelled **Edit ACL groups**, while the custom metadata dialog is opened from
+the Groups and Note columns or **Edit groups & note**.
+
+- **Core storage and service:**
+  - `app/server/db/schema.ts` — `resourceAnnotations` table definition and
+    exported record/insert types.
+  - `drizzle/20261218000000_add_resource_annotations/migration.sql` — creates
+    `resource_annotations` with primary key
+    `(resource_type, resource_id)` and JSON `groups` plus nullable `note`.
+  - `app/server/annotations.ts` — `createAnnotationService` with `get`, `list`,
+    `listGroups`, `update`, and `remove`. Rows are keyed per resource with
+    `resource_type` equal to `"machine"` or `"headscale_user"`.
+  - `app/server/context.ts` — exposes `annotationsContext` wired to
+    `createAnnotationService(db)`.
+  - `app/utils/annotations.ts` — `normalizeAnnotationInput`, group validation
+    (1–40 characters, no control characters), note limit (1000 characters), and
+    `resolveMachineAnnotation` for group inheritance.
+- **Machine integration:**
+  - `app/routes/machines/machine-actions.ts` — `update_metadata` intent and
+    annotation removal on delete/batch delete.
+  - `app/routes/machines/overview.tsx`, `machine.tsx`,
+    `components/machine-row.tsx`, `components/menu.tsx`,
+    `components/machine-filters.tsx`, `hooks/use-machine-filter-params.ts` —
+    loads and displays effective annotations, shows inherited groups from the
+    owning Headscale user, and provides the **Group** filter (`?group=...`) and
+    edit controls.
+  - `app/routes/machines/machine.tsx` also displays Groups and Note attributes
+    on the detail page and prefills inherited groups in the dialog.
+- **User integration:**
+  - `app/routes/users/user-actions.ts` — `update_metadata` intent and
+    annotation removal on delete/batch delete.
+  - `app/routes/users/overview.tsx`, `components/headplane-user-row.tsx`,
+    `components/headscale-user-row.tsx`, `components/menu.tsx`,
+    `components/headscale-user-menu.tsx`, `dialogs/user-groups.tsx` — loads and
+    edits annotations for linked Headplane users and unlinked Headscale users,
+    and provides the **Group** filter on the **Unlinked Headscale Users** table
+    (`?group=...`).
+- **Shared UI:**
+  - `app/components/metadata-dialog.tsx` — shared Groups + Note dialog
+    submitting `update_metadata`.
+  - `app/components/metadata-display.tsx` — `GroupChips` and `NotePreview`.
+  - `app/components/textarea.tsx` — shared note textarea.
+  - `app/components/filter-dropdown.tsx` — shared group filter dropdown used by
+    both tables.
+- **Behavior contract:**
+  - A machine with no custom groups of its own inherits the custom groups of its
+    owning Headscale user via `resolveMachineAnnotation`; once the machine has
+    its own groups they override the inherited groups. Tagged-devices
+    placeholder users are not treated as owners. Existing machines with empty
+    groups inherit on load.
+  - Empty groups and an empty note remove the stored row. Deleting a machine or
+    Headscale user through Headplane removes its annotation.
+  - Annotation edits require `write_machines` (with full machine access for the
+    row UI) or `write_users`; they never change ACL policy, tags, or tailnet
+    access.
+- **Tests:**
+  - `tests/unit/server/annotations.test.ts`
+  - `tests/unit/utils/annotations.test.ts`
+  - `tests/integration/headplane/machines.test.ts` (annotation CRUD and owner
+    group inheritance)
+  - `tests/integration/headplane/users.test.ts` (user annotation CRUD)
+  - `tests/integration/headplane/permissions.test.ts` (`update_metadata`
+    permission coverage)
+- **Why it is vulnerable during upstream merges:**
+  - The feature touches shared files that upstream rewrites frequently:
+    `app/server/context.ts`, `app/server/db/schema.ts`,
+    `app/routes/machines/overview.tsx`, `app/routes/machines/machine.tsx`,
+    `app/routes/machines/machine-actions.ts`, `app/routes/users/overview.tsx`,
+    `app/routes/users/user-actions.ts`, and the row/filter/menu components.
+  - Upstream syncs can replace route files wholesale, dropping the annotation
+    loader, `update_metadata` intent, delete cleanup, inherited groups, or
+    group filters. The migration must never be deleted or reordered.
+  - The ACL policy group editor must remain distinct from these Headplane-local
+    groups; do not collapse the two concepts or remove the **Edit ACL groups**
+    label distinction.
+- **Conflict rule:**
+  - Keep the `resource_annotations` table, migration, annotation service,
+    `annotationsContext`, `update_metadata` actions, `resolveMachineAnnotation`,
+    metadata UI components, group filters, tests, and docs.
+  - When merging upstream versions of the Machines/Users routes, manually
+    re-apply annotation loading, inherited groups, action intents, row cells,
+    menu entries, delete cleanup, and `?group=...` filters.
+- **Restore:**
+  ```bash
+  git checkout <last-good-commit> -- \
+    app/server/annotations.ts \
+    app/utils/annotations.ts \
+    app/server/db/schema.ts \
+    app/server/context.ts \
+    drizzle/20261218000000_add_resource_annotations \
+    app/components/metadata-dialog.tsx \
+    app/components/metadata-display.tsx \
+    app/components/textarea.tsx \
+    app/components/filter-dropdown.tsx \
+    app/routes/machines \
+    app/routes/users
+  ```
+- **Verify:**
+  ```bash
+  pnpm run check:fork
+  pnpm exec vitest run --project unit tests/unit/utils/annotations.test.ts tests/unit/server/annotations.test.ts
+  pnpm exec vitest run --project integration:app tests/integration/headplane/machines.test.ts tests/integration/headplane/users.test.ts
+  pnpm run build
+  ```
+- **CI and guard:** `scripts/check-fork-features.sh` verifies the annotation
+  files, schema/context/action integration, and this document block. The
+  matching marker entry is also checked by
+  `tests/unit/auth/merge-preservation.test.ts`.
+
+See `docs/SPECIFICATION.md` (FR-2.8, FR-3.3) and `docs/features/acls.mdx` for
+user-facing documentation.
+
+<!-- HEADPLANE-FORK-FEATURE:END custom-groups-notes -->
+
 ## Merge Preservation Strategy
 
 ### Before Merging
@@ -539,6 +662,7 @@ Critical documentation can be recovered from:
 - [ ] Verify `app/server/auth/local-admin.ts` and `bcrypt-utils.ts` exist
 - [ ] Verify `cmd/headplane-hash-password.ts` and CLI tools exist
 - [ ] Verify `app/routes/auth/login/action.ts` and `page.tsx` have password login
+- [ ] Verify custom Groups/Notes, machine group inheritance, and group filters on Machines and Unlinked Headscale Users
 - [ ] Verify `CODE_GRAPH.md` and `SCHEMA.md` exist
 - [ ] Verify all navigation routes work (including `/admin/admin/users`)
 - [ ] Run `pnpm run typecheck`
@@ -576,6 +700,6 @@ feature list in `scripts/check-fork-features.sh` and
 
 ---
 
-**Last Updated:** November 23, 2026
+**Last Updated:** December 19, 2026
 
 <!-- HEADPLANE-FORK-DOC:END -->
