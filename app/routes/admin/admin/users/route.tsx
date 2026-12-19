@@ -1,6 +1,6 @@
 import { Eye, EyeOff, Save, User } from "lucide-react";
 import { useState, useEffect } from "react";
-import { data, Form, useActionData, useHref } from "react-router";
+import { data, Form, useActionData, useHref, useNavigation } from "react-router";
 
 import Button from "~/components/button";
 import Card from "~/components/card";
@@ -245,7 +245,10 @@ function configUpdateError(error: unknown): string {
 
 export default function AdminUsersProfileRoute({ loaderData }: Route.ComponentProps) {
   const actionData = useActionData<typeof action>();
+  const navigation = useNavigation();
   const logoutUrl = useHref("/login?s=logout");
+  const pendingAction =
+    navigation.state === "submitting" ? navigation.formData?.get("_action") : undefined;
 
   const [username, setUsername] = useState(loaderData.profile.username);
   const [name, setName] = useState(loaderData.profile.name);
@@ -333,7 +336,7 @@ export default function AdminUsersProfileRoute({ loaderData }: Route.ComponentPr
             description="HTTPS URL to your avatar image"
           />
 
-          <Button type="submit" variant="heavy">
+          <Button pending={pendingAction === "update-profile"} type="submit" variant="heavy">
             <Save className="h-4 w-4" />
             Save Profile
           </Button>
@@ -426,7 +429,7 @@ export default function AdminUsersProfileRoute({ loaderData }: Route.ComponentPr
             </div>
           </div>
 
-          <Button type="submit" variant="heavy">
+          <Button pending={pendingAction === "change-password"} type="submit" variant="heavy">
             Change Password
           </Button>
         </Form>

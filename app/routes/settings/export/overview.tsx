@@ -149,7 +149,13 @@ export default function Page({ loaderData }: Route.ComponentProps) {
             <fetcher.Form encType="multipart/form-data" method="POST">
               <input name="action_id" type="hidden" value="import_bundle" />
               <input accept=".json" name="bundle" type="file" />
-              <Button className="mt-3" disabled={!configReadable} type="submit" variant="light">
+              <Button
+                className="mt-3"
+                disabled={!configReadable}
+                pending={fetcher.state !== "idle"}
+                type="submit"
+                variant="light"
+              >
                 <Upload className="h-4 w-4" />
                 Import Bundle
               </Button>

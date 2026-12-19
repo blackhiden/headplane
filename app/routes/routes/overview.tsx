@@ -107,6 +107,14 @@ export default function RoutesOverview({ loaderData }: Route.ComponentProps) {
     fetcher.submit(form, { method: "POST" });
   };
 
+  const pendingRoute =
+    fetcher.state !== "idle" && fetcher.formData
+      ? {
+          nodeId: fetcher.formData.get("node_id"),
+          route: fetcher.formData.get("routes"),
+        }
+      : null;
+
   // Filter routes based on search query
   const filteredRoutes = routes.filter((entry) => {
     if (!searchQuery) return true;
@@ -348,6 +356,10 @@ export default function RoutesOverview({ loaderData }: Route.ComponentProps) {
                           {writable ? (
                             <Button
                               className="shrink-0"
+                              pending={
+                                pendingRoute?.nodeId === entry.node.id &&
+                                pendingRoute?.route === entry.route
+                              }
                               onClick={() => toggleRoute(entry, !entry.approved)}
                               variant={entry.approved ? "light" : "heavy"}
                             >

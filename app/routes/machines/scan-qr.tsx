@@ -340,7 +340,12 @@ export default function ScanQRPage() {
 
         {scannedData && !error && (
           <div className="flex gap-3">
-            <Button type="submit" disabled={isSubmitting || !selectedUser} className="flex-1">
+            <Button
+              type="submit"
+              disabled={isSubmitting || !selectedUser}
+              pending={isSubmitting}
+              className="flex-1"
+            >
               {isSubmitting ? "Registering..." : "Register Device"}
             </Button>
             <Button

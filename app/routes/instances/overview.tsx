@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { data } from "react-router";
+import { data, useNavigation } from "react-router";
 
 import Button from "~/components/button";
 import Card from "~/components/card";
@@ -24,6 +24,13 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 export default function InstancesOverview({ loaderData }: Route.ComponentProps) {
   const { instances } = loaderData;
+  const navigation = useNavigation();
+  const pendingDeleteId =
+    navigation.state === "submitting"
+      ? instances.find((instance) =>
+          (navigation.formAction ?? "").endsWith(`/instances/${instance.id}/delete`),
+        )?.id
+      : undefined;
 
   return (
     <div className="flex max-w-(--breakpoint-lg) flex-col gap-8">
@@ -80,7 +87,12 @@ export default function InstancesOverview({ loaderData }: Route.ComponentProps) 
                         </Button>
                       </Link>
                       <form method="post" action={`/instances/${instance.id}/delete`}>
-                        <Button variant="ghost" size="sm" type="submit">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          pending={pendingDeleteId === instance.id}
+                          type="submit"
+                        >
                           Delete
                         </Button>
                       </form>

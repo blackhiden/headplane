@@ -46,10 +46,11 @@ export interface DialogPanelProps {
   onSubmit?: React.FormEventHandler<HTMLFormElement>;
   method?: HTMLFormMethod;
   isDisabled?: boolean;
+  isPending?: boolean;
 }
 
 function Panel(props: DialogPanelProps) {
-  const { children, onSubmit, isDisabled, variant, method = "POST" } = props;
+  const { children, onSubmit, isDisabled, isPending, variant, method = "POST" } = props;
   const closeRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -77,10 +78,11 @@ function Panel(props: DialogPanelProps) {
           <AlertDialog.Close render={<Button>Close</Button>} />
         ) : (
           <>
-            <AlertDialog.Close render={<Button>Cancel</Button>} />
+            <AlertDialog.Close disabled={isPending} render={<Button>Cancel</Button>} />
             <AlertDialog.Close ref={closeRef} className="hidden" aria-hidden tabIndex={-1} />
             <Button
               disabled={isDisabled}
+              pending={isPending}
               type="submit"
               variant={variant === "destructive" ? "danger" : "heavy"}
             >

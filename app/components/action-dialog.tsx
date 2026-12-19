@@ -126,7 +126,8 @@ export default function ActionDialog({
             <DialogActions>
               <DialogClose disabled={isPending} render={<Button>Cancel</Button>} />
               <Button
-                disabled={isDisabled || isPending}
+                disabled={isDisabled}
+                pending={isPending}
                 type="submit"
                 variant={isDestructive ? "danger" : "heavy"}
               >

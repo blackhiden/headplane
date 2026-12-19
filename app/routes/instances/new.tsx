@@ -1,5 +1,5 @@
 import { ArrowLeft, Save } from "lucide-react";
-import { data, redirect } from "react-router";
+import { data, redirect, useNavigation } from "react-router";
 
 import Button from "~/components/button";
 import Card from "~/components/card";
@@ -49,6 +49,8 @@ export async function action({ context, request }: Route.ActionArgs) {
 }
 
 export default function NewInstance({ actionData }: Route.ComponentProps) {
+  const navigation = useNavigation();
+
   return (
     <div className="flex max-w-(--breakpoint-md) flex-col gap-8">
       <div className="flex items-center gap-4">
@@ -142,7 +144,7 @@ export default function NewInstance({ actionData }: Route.ComponentProps) {
             <Link to="/instances">
               <Button variant="ghost">Cancel</Button>
             </Link>
-            <Button type="submit" variant="primary">
+            <Button pending={navigation.state !== "idle"} type="submit" variant="primary">
               <Save className="h-4 w-4" />
               Save Instance
             </Button>
