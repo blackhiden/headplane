@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { expect, test } from "vitest";
 
@@ -8,6 +8,9 @@ import MachinesOverview from "~/routes/machines/overview";
 import UsersOverview, { type UnlinkedHeadscaleUser } from "~/routes/users/overview";
 import type { Machine, User } from "~/types";
 import type { PopulatedNode } from "~/utils/node-info";
+
+const MachinesPage = MachinesOverview as unknown as ComponentType<{ loaderData: unknown }>;
+const UsersPage = UsersOverview as unknown as ComponentType<{ loaderData: unknown }>;
 
 function renderPage(element: ReactNode, path: string) {
   const router = createMemoryRouter([{ path, element }], { initialEntries: [path] });
@@ -44,12 +47,19 @@ function makeNode(overrides: Partial<PopulatedNode>): PopulatedNode {
   };
 }
 
-const user: User = {
-  id: "user-1",
-  name: "alice",
-  createdAt: "2026-01-01T00:00:00Z",
-  displayName: "Alice",
-};
+const users: User[] = [
+  {
+    id: "user-1",
+    name: "alice",
+    createdAt: "2026-01-01T00:00:00Z",
+    displayName: "Amy Owner",
+  },
+  {
+    id: "user-2",
+    name: "bob",
+    createdAt: "2026-01-01T00:00:00Z",
+  },
+];
 
 function machinesData(
   nodes: PopulatedNode[],
@@ -70,30 +80,42 @@ function machinesData(
     server: "https://example.com",
     supportsNodeOwnerChange: true,
     supportsDisablingKeyExpiry: true,
-    users: [user],
+    users,
     writable: true,
   };
 }
 
-test("machines table shows display name before hostname and sorts its columns", async () => {
+test("machines table shows owner display name before machine name and sorts its columns", async () => {
   const nodes = [
-    makeNode({ id: "1", givenName: "zebra", name: "alpha" }),
-    makeNode({ id: "2", givenName: "apple", name: "zulu" }),
+    makeNode({ id: "1", givenName: "zebra", user: users[0] }),
+    makeNode({ id: "2", givenName: "apple", user: users[1] }),
   ];
   const annotations = {
     "1": { groups: ["beta"], note: "a" },
     "2": { groups: ["alpha"], note: "b" },
   };
 
-  renderPage(
-    <MachinesOverview loaderData={machinesData(nodes, annotations) as never} />,
-    "/machines",
-  );
+  renderPage(<MachinesPage loaderData={machinesData(nodes, annotations)} />, "/machines");
 
   const headers = screen.getAllByRole("columnheader").map((th) => th.textContent?.trim());
   expect(headers.indexOf("Display Name")).toBeLessThan(headers.indexOf("Name"));
 
   const rows = () => screen.getAllByRole("row").filter((row) => row.closest("tbody"));
+  const cells = () => rows()[0]!.querySelectorAll("td");
+
+  // Default sort is by Name (givenName), and the owner falls back to username.
+  expect(rows()[0]).toHaveTextContent("apple");
+  expect(cells()[1]).toHaveTextContent("bob");
+  expect(cells()[2]).toHaveTextContent("apple");
+
+  await userEvent.click(screen.getByRole("button", { name: "Display Name" }));
+  expect(rows()[0]).toHaveTextContent("zebra");
+  expect(cells()[1]).toHaveTextContent("Amy Owner");
+
+  await userEvent.click(screen.getByRole("button", { name: "Display Name" }));
+  expect(rows()[0]).toHaveTextContent("apple");
+
+  await userEvent.click(screen.getByRole("button", { name: "Name" }));
   expect(rows()[0]).toHaveTextContent("apple");
 
   await userEvent.click(screen.getByRole("button", { name: "Name" }));
@@ -124,7 +146,7 @@ test("unlinked Headscale users table sorts by user, created date, status, groups
       name: "zoe",
       displayName: "Zoe",
       createdAt: "2026-01-01T00:00:00Z",
-      machines: [{ online: false, lastSeen: "2025-12-01T00:00:00Z" }],
+      machines: [makeNode({ online: false, lastSeen: "2025-12-01T00:00:00Z" })],
       annotation: { groups: ["alpha"], note: "first" },
     }),
     unlinkedUser({
@@ -132,30 +154,28 @@ test("unlinked Headscale users table sorts by user, created date, status, groups
       name: "amy",
       displayName: "Amy",
       createdAt: "2026-01-03T00:00:00Z",
-      machines: [{ online: true, lastSeen: "2026-01-03T00:00:00Z" }],
+      machines: [makeNode({ online: true, lastSeen: "2026-01-03T00:00:00Z" })],
       annotation: { groups: ["beta"], note: "second" },
     }),
   ];
 
   renderPage(
-    <UsersOverview
-      loaderData={
-        {
-          writable: true,
-          canEditGroups: true,
-          existingGroups: [],
-          policyGroups: [],
-          policyHasComments: false,
-          currentUserId: undefined,
-          isOwner: true,
-          oidc: undefined,
-          magic: undefined,
-          apiError: undefined,
-          headplaneUsers: [],
-          unlinkedHeadscaleUsers: users,
-          headscaleUsersForLink: [],
-        } as never
-      }
+    <UsersPage
+      loaderData={{
+        writable: true,
+        canEditGroups: true,
+        existingGroups: [],
+        policyGroups: [],
+        policyHasComments: false,
+        currentUserId: undefined,
+        isOwner: true,
+        oidc: undefined,
+        magic: undefined,
+        apiError: undefined,
+        headplaneUsers: [],
+        unlinkedHeadscaleUsers: users,
+        headscaleUsersForLink: [],
+      }}
     />,
     "/users",
   );

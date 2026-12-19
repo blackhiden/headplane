@@ -32,7 +32,7 @@ import {
   sortAssignableTags,
   type PopulatedNode,
 } from "~/utils/node-info";
-import { isTaggedDevicesUser } from "~/utils/user";
+import { getUserDisplayNameOrUsername, isTaggedDevicesUser } from "~/utils/user";
 
 import type { Route } from "./+types/overview";
 import BulkActions from "./components/bulk-actions";
@@ -174,7 +174,7 @@ const EXPIRY_MATCH: Record<string, (n: PopulatedNode) => boolean> = {
 
 export default function Page({ loaderData }: Route.ComponentProps) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [sortField, setSortField] = useState<SortField>("displayName");
+  const [sortField, setSortField] = useState<SortField>("name");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
@@ -215,7 +215,6 @@ export default function Page({ loaderData }: Route.ComponentProps) {
       (node) =>
         (!query ||
           node.givenName.toLowerCase().includes(query) ||
-          node.name.toLowerCase().includes(query) ||
           node.ipAddresses.some((ip) => ip.toLowerCase().includes(query))) &&
         (filterUser === null ||
           (filterUser === "tag-owned" ? !node.user : node.user?.name === filterUser)) &&
@@ -233,11 +232,13 @@ export default function Page({ loaderData }: Route.ComponentProps) {
 
       switch (sortField) {
         case "displayName": {
-          comparison = a.givenName.localeCompare(b.givenName);
+          const displayNameA = a.user ? getUserDisplayNameOrUsername(a.user) : "Tag-owned";
+          const displayNameB = b.user ? getUserDisplayNameOrUsername(b.user) : "Tag-owned";
+          comparison = displayNameA.localeCompare(displayNameB);
           break;
         }
         case "name": {
-          comparison = a.name.localeCompare(b.name);
+          comparison = a.givenName.localeCompare(b.givenName);
           break;
         }
         case "ip": {

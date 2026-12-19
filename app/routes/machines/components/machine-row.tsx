@@ -22,7 +22,7 @@ import * as hinfo from "~/utils/host-info";
 import { isNoExpiry, type PopulatedNode } from "~/utils/node-info";
 import { formatTimeDelta } from "~/utils/time";
 import toast from "~/utils/toast";
-import { getUserDisplayName } from "~/utils/user";
+import { getUserDisplayNameOrUsername } from "~/utils/user";
 
 import MenuOptions from "./menu";
 
@@ -84,13 +84,13 @@ export default function MachineRow({
           />
         </td>
       ) : undefined}
-      <td className="py-2 pl-2 focus-within:ring-3">
+      <td className="py-2 pl-2">
+        {node.user ? getUserDisplayNameOrUsername(node.user) : "Tag-owned"}
+      </td>
+      <td className="py-2 focus-within:ring-3">
         <Link className={cn("group/link h-full focus:outline-hidden")} to={`/machines/${node.id}`}>
           <p className={cn("font-semibold leading-snug", "group-hover/link:text-accent")}>
             {node.givenName}
-          </p>
-          <p className="text-sm opacity-50">
-            {node.user ? getUserDisplayName(node.user) : "Tag-owned"}
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1">
             {mapTagsToComponents(node, uiTags)}
@@ -98,11 +98,6 @@ export default function MachineRow({
               <Chip key={tag} text={tag} />
             ))}
           </div>
-        </Link>
-      </td>
-      <td className="py-2">
-        <Link className="hover:text-accent focus:outline-hidden" to={`/machines/${node.id}`}>
-          {node.name || "—"}
         </Link>
       </td>
       <td className="py-2">

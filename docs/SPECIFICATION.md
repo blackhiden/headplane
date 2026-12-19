@@ -59,9 +59,9 @@ functionality of the official Tailscale admin console.
   are stored in Headplane's SQLite database, persist across reloads and
   restarts, and do not change Headscale tags or ACL policy. A machine without
   its own groups inherits the custom groups of its owning Headscale user until
-  it is given its own groups. The Machines list shows the machine display name
-  before its OS hostname and can be filtered and sorted by custom group, and
-  every other column can be sorted.
+  it is given its own groups. The Machines list shows the owner's display name
+  before the machine's given name and can be filtered and sorted by custom
+  group, and every other column can be sorted.
 
 ### FR-3: Users
 
