@@ -101,6 +101,11 @@ export default function MachineRow({
         </Link>
       </td>
       <td className="py-2">
+        <Link className="hover:text-accent focus:outline-hidden" to={`/machines/${node.id}`}>
+          {node.name || "—"}
+        </Link>
+      </td>
+      <td className="py-2">
         <div className="flex items-center gap-x-1">
           {node.ipAddresses[0]}
           <Menu>

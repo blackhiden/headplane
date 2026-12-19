@@ -9,6 +9,7 @@ import FilterDropdown from "~/components/filter-dropdown";
 import Link from "~/components/link";
 import PageError from "~/components/page-error";
 import PageHeader from "~/components/page-header";
+import { SortHeader, type SortDirection } from "~/components/table";
 import {
   annotationsContext,
   appConfigContext,
@@ -56,6 +57,20 @@ export interface UnlinkedHeadscaleUser extends User {
   machines: Machine[];
   groups: string[];
   annotation?: ResourceAnnotation;
+}
+
+type UnlinkedSortField = "user" | "createdAt" | "status" | "groups" | "note";
+
+function unlinkedStatusKey(user: UnlinkedHeadscaleUser) {
+  if (user.machines.some((machine) => machine.online)) {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  if (user.machines.length === 0) {
+    return 0;
+  }
+
+  return Math.max(...user.machines.map((machine) => new Date(machine.lastSeen).getTime()));
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -214,6 +229,8 @@ export const action = userAction;
 export default function Page({ loaderData }: Route.ComponentProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [unlinkedSortField, setUnlinkedSortField] = useState<UnlinkedSortField>("user");
+  const [unlinkedSortDirection, setUnlinkedSortDirection] = useState<SortDirection>("asc");
   const filterGroup = searchParams.get("group");
 
   const setFilterGroup = useCallback(
@@ -252,6 +269,52 @@ export default function Page({ loaderData }: Route.ComponentProps) {
           ),
     [filterGroup, loaderData.unlinkedHeadscaleUsers],
   );
+
+  const sortedUnlinkedUsers = useMemo(() => {
+    const users = [...filteredUnlinkedUsers];
+    users.sort((a, b) => {
+      let comparison = 0;
+
+      switch (unlinkedSortField) {
+        case "user": {
+          comparison = (a.displayName || a.name).localeCompare(b.displayName || b.name);
+          break;
+        }
+        case "createdAt": {
+          comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+          break;
+        }
+        case "status": {
+          comparison = unlinkedStatusKey(a) - unlinkedStatusKey(b);
+          break;
+        }
+        case "groups": {
+          comparison = (a.annotation?.groups ?? [])
+            .toSorted()
+            .join(", ")
+            .localeCompare((b.annotation?.groups ?? []).toSorted().join(", "));
+          break;
+        }
+        case "note": {
+          comparison = (a.annotation?.note ?? "").localeCompare(b.annotation?.note ?? "");
+          break;
+        }
+      }
+
+      return unlinkedSortDirection === "asc" ? comparison : -comparison;
+    });
+
+    return users;
+  }, [filteredUnlinkedUsers, unlinkedSortField, unlinkedSortDirection]);
+
+  const handleUnlinkedSort = (field: UnlinkedSortField) => {
+    if (unlinkedSortField === field) {
+      setUnlinkedSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setUnlinkedSortField(field);
+      setUnlinkedSortDirection("asc");
+    }
+  };
 
   const headplaneSelectableIds = useMemo(
     () =>
@@ -490,11 +553,51 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                       type="checkbox"
                     />
                   </th>
-                  <th className="pb-2 text-xs font-bold uppercase">User</th>
-                  <th className="pb-2 text-xs font-bold uppercase">Created At</th>
-                  <th className="pb-2 text-xs font-bold uppercase">Status</th>
-                  <th className="pb-2 text-xs font-bold uppercase">Groups</th>
-                  <th className="pb-2 text-xs font-bold uppercase">Note</th>
+                  <SortHeader
+                    className="h-auto px-0 pb-2 text-xs font-bold uppercase"
+                    field="user"
+                    onSort={handleUnlinkedSort}
+                    sortDirection={unlinkedSortDirection}
+                    sortField={unlinkedSortField}
+                  >
+                    User
+                  </SortHeader>
+                  <SortHeader
+                    className="h-auto px-0 pb-2 text-xs font-bold uppercase"
+                    field="createdAt"
+                    onSort={handleUnlinkedSort}
+                    sortDirection={unlinkedSortDirection}
+                    sortField={unlinkedSortField}
+                  >
+                    Created At
+                  </SortHeader>
+                  <SortHeader
+                    className="h-auto px-0 pb-2 text-xs font-bold uppercase"
+                    field="status"
+                    onSort={handleUnlinkedSort}
+                    sortDirection={unlinkedSortDirection}
+                    sortField={unlinkedSortField}
+                  >
+                    Status
+                  </SortHeader>
+                  <SortHeader
+                    className="h-auto px-0 pb-2 text-xs font-bold uppercase"
+                    field="groups"
+                    onSort={handleUnlinkedSort}
+                    sortDirection={unlinkedSortDirection}
+                    sortField={unlinkedSortField}
+                  >
+                    Groups
+                  </SortHeader>
+                  <SortHeader
+                    className="h-auto px-0 pb-2 text-xs font-bold uppercase"
+                    field="note"
+                    onSort={handleUnlinkedSort}
+                    sortDirection={unlinkedSortDirection}
+                    sortField={unlinkedSortField}
+                  >
+                    Note
+                  </SortHeader>
                   <th className="w-12 pb-2">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -517,7 +620,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                     </td>
                   </tr>
                 ) : (
-                  filteredUnlinkedUsers.map((user) => (
+                  sortedUnlinkedUsers.map((user) => (
                     <HeadscaleUserRow
                       canEditGroups={loaderData.canEditGroups}
                       existingGroups={loaderData.existingGroups}

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Info, QrCode, X } from "lucide-react";
+import { Info, QrCode, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 
@@ -7,6 +7,7 @@ import EmptyState from "~/components/empty-state";
 import Input from "~/components/input";
 import Link from "~/components/link";
 import PageError from "~/components/page-error";
+import { SortHeader } from "~/components/table";
 import Tooltip from "~/components/tooltip";
 import {
   agentsContext,
@@ -150,7 +151,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 export const action = machineAction;
 
-type SortField = "name" | "ip" | "version" | "lastSeen";
+type SortField = "displayName" | "name" | "ip" | "version" | "groups" | "note" | "lastSeen";
 
 const STATUS_MATCH: Record<string, (n: PopulatedNode) => boolean> = {
   online: (n) => n.online && !n.expired,
@@ -173,7 +174,7 @@ const EXPIRY_MATCH: Record<string, (n: PopulatedNode) => boolean> = {
 
 export default function Page({ loaderData }: Route.ComponentProps) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [sortField, setSortField] = useState<SortField>("name");
+  const [sortField, setSortField] = useState<SortField>("displayName");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
@@ -214,6 +215,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
       (node) =>
         (!query ||
           node.givenName.toLowerCase().includes(query) ||
+          node.name.toLowerCase().includes(query) ||
           node.ipAddresses.some((ip) => ip.toLowerCase().includes(query))) &&
         (filterUser === null ||
           (filterUser === "tag-owned" ? !node.user : node.user?.name === filterUser)) &&
@@ -230,8 +232,12 @@ export default function Page({ loaderData }: Route.ComponentProps) {
       let comparison = 0;
 
       switch (sortField) {
-        case "name": {
+        case "displayName": {
           comparison = a.givenName.localeCompare(b.givenName);
+          break;
+        }
+        case "name": {
+          comparison = a.name.localeCompare(b.name);
           break;
         }
         case "ip": {
@@ -269,6 +275,18 @@ export default function Page({ loaderData }: Route.ComponentProps) {
               break;
             }
           }
+          break;
+        }
+        case "groups": {
+          const groupsA = loaderData.annotations[a.id]?.groups ?? [];
+          const groupsB = loaderData.annotations[b.id]?.groups ?? [];
+          comparison = groupsA.toSorted().join(", ").localeCompare(groupsB.toSorted().join(", "));
+          break;
+        }
+        case "note": {
+          comparison = (loaderData.annotations[a.id]?.note ?? "").localeCompare(
+            loaderData.annotations[b.id]?.note ?? "",
+          );
           break;
         }
         case "lastSeen": {
@@ -502,132 +520,92 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                   type="checkbox"
                 />
               </th>
-              <th
-                aria-sort={
-                  sortField === "name"
-                    ? sortDirection === "asc"
-                      ? "ascending"
-                      : "descending"
-                    : "none"
-                }
-                className="pb-2 text-xs font-bold uppercase"
+              <SortHeader
+                className="h-auto px-0 pb-2 text-xs font-bold uppercase"
+                field="displayName"
+                onSort={handleSort}
+                sortDirection={sortDirection}
+                sortField={sortField}
               >
-                <button
-                  aria-label="Sort by name"
-                  className={cn("flex items-center gap-x-1 cursor-pointer", "hover:text-fg")}
-                  onClick={() => handleSort("name")}
-                  type="button"
-                >
-                  Name
-                  {sortField === "name" &&
-                    (sortDirection === "asc" ? (
-                      <ChevronUp className="h-3 w-3" />
-                    ) : (
-                      <ChevronDown className="h-3 w-3" />
-                    ))}
-                </button>
-              </th>
-              <th
-                aria-sort={
-                  sortField === "ip"
-                    ? sortDirection === "asc"
-                      ? "ascending"
-                      : "descending"
-                    : "none"
-                }
-                className="w-1/4 pb-2"
+                Display Name
+              </SortHeader>
+              <SortHeader
+                className="h-auto px-0 pb-2 text-xs font-bold uppercase"
+                field="name"
+                onSort={handleSort}
+                sortDirection={sortDirection}
+                sortField={sortField}
               >
-                <div className="flex items-center gap-x-1">
-                  <button
-                    aria-label="Sort by IP address"
-                    className={cn(
-                      "flex items-center gap-x-1 cursor-pointer uppercase text-xs font-bold",
-                      "hover:text-fg",
-                    )}
-                    onClick={() => handleSort("ip")}
-                    type="button"
-                  >
-                    Addresses
-                    {sortField === "ip" &&
-                      (sortDirection === "asc" ? (
-                        <ChevronUp className="h-3 w-3" />
-                      ) : (
-                        <ChevronDown className="h-3 w-3" />
-                      ))}
-                  </button>
-                  {loaderData.magic ? (
-                    <Tooltip
-                      content={
-                        <span className="font-normal">
-                          Since MagicDNS is enabled, you can access devices based on their name and
-                          also at{" "}
-                          <Code>
-                            [name].
-                            {loaderData.magic}
-                          </Code>
-                        </span>
-                      }
-                    >
-                      <Info className="h-4 w-4" />
-                    </Tooltip>
-                  ) : undefined}
-                </div>
-              </th>
+                Name
+              </SortHeader>
+              <SortHeader
+                className="h-auto w-1/4 px-0 pb-2 text-xs font-bold uppercase"
+                field="ip"
+                onSort={handleSort}
+                sortDirection={sortDirection}
+                sortField={sortField}
+                suffix={
+                  loaderData.magic ? (
+                    <span className="ml-1 inline-flex align-middle">
+                      <Tooltip
+                        content={
+                          <span className="font-normal">
+                            Since MagicDNS is enabled, you can access devices based on their name
+                            and also at{" "}
+                            <Code>
+                              [name].
+                              {loaderData.magic}
+                            </Code>
+                          </span>
+                        }
+                      >
+                        <Info className="h-4 w-4" />
+                      </Tooltip>
+                    </span>
+                  ) : undefined
+                }
+              >
+                Addresses
+              </SortHeader>
               {/* We only want to show the version column if there are agents */}
               {loaderData.agent !== undefined ? (
-                <th
-                  aria-sort={
-                    sortField === "version"
-                      ? sortDirection === "asc"
-                        ? "ascending"
-                        : "descending"
-                      : "none"
-                  }
-                  className="pb-2 text-xs font-bold uppercase"
+                <SortHeader
+                  className="h-auto px-0 pb-2 text-xs font-bold uppercase"
+                  field="version"
+                  onSort={handleSort}
+                  sortDirection={sortDirection}
+                  sortField={sortField}
                 >
-                  <button
-                    aria-label="Sort by version"
-                    className={cn("flex items-center gap-x-1 cursor-pointer", "hover:text-fg")}
-                    onClick={() => handleSort("version")}
-                    type="button"
-                  >
-                    Version
-                    {sortField === "version" &&
-                      (sortDirection === "asc" ? (
-                        <ChevronUp className="h-3 w-3" />
-                      ) : (
-                        <ChevronDown className="h-3 w-3" />
-                      ))}
-                  </button>
-                </th>
+                  Version
+                </SortHeader>
               ) : undefined}
-              <th className="pb-2 text-xs font-bold uppercase">Groups</th>
-              <th className="pb-2 text-xs font-bold uppercase">Note</th>
-              <th
-                aria-sort={
-                  sortField === "lastSeen"
-                    ? sortDirection === "asc"
-                      ? "ascending"
-                      : "descending"
-                    : "none"
-                }
-                className="pb-2 text-xs font-bold uppercase"
+              <SortHeader
+                className="h-auto px-0 pb-2 text-xs font-bold uppercase"
+                field="groups"
+                onSort={handleSort}
+                sortDirection={sortDirection}
+                sortField={sortField}
               >
-                <button
-                  aria-label="Sort by last seen"
-                  className={cn("flex items-center gap-x-1 cursor-pointer", "hover:text-fg")}
-                  onClick={() => handleSort("lastSeen")}
-                  type="button"
-                >
-                  Last Seen
-                  {sortField === "lastSeen" &&
-                    (sortDirection === "asc" ? (
-                      <ChevronUp className="h-3 w-3" />
-                    ) : (
-                      <ChevronDown className="h-3 w-3" />
-                    ))}
-                </button>
-              </th>
+                Groups
+              </SortHeader>
+              <SortHeader
+                className="h-auto px-0 pb-2 text-xs font-bold uppercase"
+                field="note"
+                onSort={handleSort}
+                sortDirection={sortDirection}
+                sortField={sortField}
+              >
+                Note
+              </SortHeader>
+              <SortHeader
+                className="h-auto px-0 pb-2 text-xs font-bold uppercase"
+                field="lastSeen"
+                onSort={handleSort}
+                sortDirection={sortDirection}
+                sortField={sortField}
+              >
+                Last Seen
+              </SortHeader>
               <th className="w-12 pb-2">
                 <span className="sr-only">Actions</span>
               </th>
