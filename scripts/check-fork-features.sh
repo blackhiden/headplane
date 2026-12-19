@@ -42,6 +42,12 @@ for file in \
   "cmd/headplane-reset-local-admin-password.ts" \
   "cmd/headplane-migrate-local-admin.ts" \
   "app/routes/admin/admin/users/route.tsx" \
+  "app/server/annotations.ts" \
+  "app/utils/annotations.ts" \
+  "app/components/metadata-dialog.tsx" \
+  "app/components/metadata-display.tsx" \
+  "app/components/textarea.tsx" \
+  "drizzle/20261218000000_add_resource_annotations/migration.sql" \
   "CODE_GRAPH.md" \
   "SCHEMA.md" \
   "docs/MERGE-PRESERVATION.md"; do
@@ -93,6 +99,61 @@ else
   fail "Auth service is missing password session operations ($AUTH_SERVICE)"
 fi
 
+# 3f. Resource annotations (custom Groups and Notes)
+ANNOTATIONS_SERVICE="app/server/annotations.ts"
+if grep -q "resourceAnnotations" "$ANNOTATIONS_SERVICE" && grep -q "listGroups" "$ANNOTATIONS_SERVICE"; then
+  pass "Annotation service provides custom group and note persistence ($ANNOTATIONS_SERVICE)"
+else
+  fail "Annotation service is missing custom group/note persistence ($ANNOTATIONS_SERVICE)"
+fi
+
+ANNOTATIONS_UTILS="app/utils/annotations.ts"
+if grep -q "normalizeAnnotationInput" "$ANNOTATIONS_UTILS" && grep -q "resolveMachineAnnotation" "$ANNOTATIONS_UTILS"; then
+  pass "Annotation utilities provide validation and machine group inheritance ($ANNOTATIONS_UTILS)"
+else
+  fail "Annotation utilities are missing validation or machine group inheritance ($ANNOTATIONS_UTILS)"
+fi
+
+DB_SCHEMA_ANNOTATIONS="app/server/db/schema.ts"
+if grep -q "resource_annotations" "$DB_SCHEMA_ANNOTATIONS" && grep -q "resourceAnnotations" "$DB_SCHEMA_ANNOTATIONS"; then
+  pass "Database schema supports resource annotations ($DB_SCHEMA_ANNOTATIONS)"
+else
+  fail "Database schema is missing resource annotation support ($DB_SCHEMA_ANNOTATIONS)"
+fi
+
+CONTEXT_ANNOTATIONS="app/server/context.ts"
+if grep -q "annotationsContext" "$CONTEXT_ANNOTATIONS" && grep -q "createAnnotationService" "$CONTEXT_ANNOTATIONS"; then
+  pass "Context container exposes annotationsContext ($CONTEXT_ANNOTATIONS)"
+else
+  fail "Context container is missing annotationsContext ($CONTEXT_ANNOTATIONS)"
+fi
+
+MACHINE_ACTIONS="app/routes/machines/machine-actions.ts"
+if grep -q "update_metadata" "$MACHINE_ACTIONS" && grep -q 'annotations.remove("machine"' "$MACHINE_ACTIONS"; then
+  pass "Machine actions support annotation updates and cleanup ($MACHINE_ACTIONS)"
+else
+  fail "Machine actions are missing annotation updates or cleanup ($MACHINE_ACTIONS)"
+fi
+
+USER_ACTIONS="app/routes/users/user-actions.ts"
+if grep -q "update_metadata" "$USER_ACTIONS" && grep -q 'annotations.remove("headscale_user"' "$USER_ACTIONS"; then
+  pass "User actions support annotation updates and cleanup ($USER_ACTIONS)"
+else
+  fail "User actions are missing annotation updates or cleanup ($USER_ACTIONS)"
+fi
+
+if grep -q "resolveMachineAnnotation" app/routes/machines/overview.tsx && grep -q "filterGroup" app/routes/machines/overview.tsx; then
+  pass "Machines overview loads inherited groups and group filter"
+else
+  fail "Machines overview is missing inherited groups or group filter"
+fi
+
+if grep -q "filterGroup" app/routes/users/overview.tsx && grep -q "MetadataDialog" app/routes/users/components/headscale-user-row.tsx; then
+  pass "Users overview keeps group filter and unlinked user annotation controls"
+else
+  fail "Users overview is missing group filter or unlinked user annotation controls"
+fi
+
 # 4. Check Build Defines (vite.config.ts)
 VITE_CONFIG="vite.config.ts"
 if grep -q "__COMMIT_HASH__" "$VITE_CONFIG" && grep -q "__BUILD_TIME__" "$VITE_CONFIG"; then
@@ -132,6 +193,7 @@ if [ -f "$PRESERVATION_DOC" ]; then
       "backend|/api/admin/server-info"
       "agent|Fault tolerance and retry logic"
       "build-defines|__COMMIT_HASH__;__BUILD_TIME__"
+      "custom-groups-notes|resource_annotations;resolveMachineAnnotation;update_metadata"
     )
 
     for entry in "${feature_entries[@]}"; do
