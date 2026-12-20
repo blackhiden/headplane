@@ -22,7 +22,7 @@ import * as hinfo from "~/utils/host-info";
 import { isNoExpiry, type PopulatedNode } from "~/utils/node-info";
 import { formatTimeDelta } from "~/utils/time";
 import toast from "~/utils/toast";
-import { getUserDisplayNameOrUsername } from "~/utils/user";
+import { getUserDisplayNameOrUsername, isTaggedDevicesUser } from "~/utils/user";
 
 import MenuOptions from "./menu";
 
@@ -85,7 +85,12 @@ export default function MachineRow({
         </td>
       ) : undefined}
       <td className="py-2 pl-2">
-        {node.user ? getUserDisplayNameOrUsername(node.user) : "Tag-owned"}
+        <p className="leading-snug">
+          {node.user ? getUserDisplayNameOrUsername(node.user) : "Tag-owned"}
+        </p>
+        {node.user && !isTaggedDevicesUser(node.user) && (
+          <span className="text-muted mt-0.5 block font-mono text-xs">{node.user.name}</span>
+        )}
       </td>
       <td className="py-2 focus-within:ring-3">
         <Link className={cn("group/link h-full focus:outline-hidden")} to={`/machines/${node.id}`}>

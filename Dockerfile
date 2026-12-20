@@ -1,4 +1,5 @@
-ARG GO_IMAGE=golang:1.27.3
+ARG GO_IMAGE=golang:latest
+ARG NODE_IMAGE=node:latest
 
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS go-base
 WORKDIR /run
@@ -82,14 +83,14 @@ COPY --from=js-base /run/drizzle /app/drizzle
 
 COPY --from=go-base /bin/hp_agent /usr/libexec/headplane/agent
 COPY --from=go-base /var/lib/headplane /var/lib/headplane
+COPY --from=go-base /bin/hp_healthcheck /bin/hp_healthcheck
 
 # Fake shell to inform the user that they should use the debug image
 COPY --from=go-base /bin/fake-sh /bin/sh
 COPY --from=go-base /bin/fake-sh /bin/bash
 
 COPY --from=go-base /bin/hp_healthcheck /bin/hp_healthcheck
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-	CMD ["/bin/hp_healthcheck"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["/bin/hp_healthcheck"]
 
 # Tells Headplane to publish its loopback healthcheck URL to this
 # file on startup; `hp_healthcheck` reads it. Docker-only — native
@@ -99,8 +100,24 @@ ENV HEADPLANE_LISTEN_FILE=/tmp/headplane-listen
 WORKDIR /app
 CMD [ "/app/build/server/index.js" ]
 
-FROM node:24-alpine AS debug-shell
-RUN apk add --no-cache bash curl
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS debug-shell
+ENV TZ="Asia/Jakarta"
+RUN [ ! -f /etc/localtime ] && ln -s /usr/share/zoneinfo/$TZ /etc/localtime; 	\
+    echo $TZ > /etc/timezone
+
+RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    set -eux; \
+    apt update -y; \
+    apt install -y --no-install-recommends ca-certificates curl; \
+    apt-mark showmanual > /savedAptMark.txt
+RUN set -eux;   \
+    apt-mark auto '.*' > /dev/null ;    \
+    apt-mark manual $(cat /savedAptMark.txt) > /dev/null;       \
+    apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false;     \
+    apt-get clean;     \
+    apt-get autoclean;     \
+    rm -rf /var/lib/apt/lists/*
 
 COPY --from=js-base /run/build /app/build
 COPY --from=js-base /run/drizzle /app/drizzle
@@ -109,8 +126,7 @@ COPY --from=go-base /bin/hp_agent /usr/libexec/headplane/agent
 COPY --from=go-base /var/lib/headplane /var/lib/headplane
 COPY --from=go-base /bin/hp_healthcheck /bin/hp_healthcheck
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-	CMD ["/bin/hp_healthcheck"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["/bin/hp_healthcheck"]
 
 ENV HEADPLANE_LISTEN_FILE=/tmp/headplane-listen
 

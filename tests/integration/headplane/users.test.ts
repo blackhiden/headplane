@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 
+import { loader as machinesLoader } from "~/routes/machines/overview";
 import { loader } from "~/routes/users/overview";
 import { userAction } from "~/routes/users/user-actions";
 import { parsePolicy } from "~/utils/acl-policy";
@@ -136,6 +137,28 @@ describe("editing users", () => {
       displayName: "Profile Person",
       email: "profile@example.com",
     });
+  });
+
+  test("machine list shows the edited owner name and username", async () => {
+    const user = await tailnet.user(name("owner"));
+    const node = await tailnet.node({ name: name("owner-box"), user: user.name });
+    const renamed = name("owner-renamed");
+
+    const result = await act({
+      intent: "edit",
+      headscale_user_id: user.id,
+      name: renamed,
+      display_name: "Shown Owner",
+      email: user.email ?? "",
+      groups: [],
+    });
+    expect(statusOf(result)).toBe(200);
+
+    const data = (await app.call(machinesLoader, "/machines", { as: owner.cookie })) as {
+      populatedNodes: { id: string; user?: { name: string; displayName?: string } }[];
+    };
+    const listed = data.populatedNodes.find((entry) => entry.id === node.id)!;
+    expect(listed.user).toMatchObject({ name: renamed, displayName: "Shown Owner" });
   });
 
   test("editing groups and note keeps the display name and email overrides", async () => {

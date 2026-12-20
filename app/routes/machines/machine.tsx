@@ -19,7 +19,7 @@ import {
 } from "~/server/context";
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
 import { Capabilities } from "~/server/web/roles";
-import { resolveMachineAnnotation } from "~/utils/annotations";
+import { resolveHeadscaleUser, resolveMachineAnnotation } from "~/utils/annotations";
 import { getOSInfo, getTSVersion } from "~/utils/host-info";
 import { extractTagOwnerTags, isNoExpiry, mapNodes, sortAssignableTags } from "~/utils/node-info";
 import { toastClientAction } from "~/utils/toast";
@@ -68,7 +68,6 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     api.policy.get(),
   ]);
   const stats = lookup.status === "fulfilled" ? lookup.value : undefined;
-  const [enhancedNode] = mapNodes([node], stats);
   const tags = [...node.tags].toSorted();
   const supportsNodeOwnerChange = !headscale.capabilities.nodeOwnerIsImmutable;
   const supportsDisablingKeyExpiry = headscale.capabilities.keyExpiryCanBeDisabled;
@@ -82,6 +81,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     annotationService.listGroups(),
   ]);
   const annotation = resolveMachineAnnotation(machineAnnotation, ownerAnnotation?.groups);
+  const latestOwner = owner ? users.find((user) => user.id === owner.id) : undefined;
+  const resolvedOwner = node.user && resolveHeadscaleUser(node.user, latestOwner, ownerAnnotation);
+  const resolvedNode =
+    resolvedOwner && resolvedOwner !== node.user ? { ...node, user: resolvedOwner } : node;
+  const [enhancedNode] = mapNodes([resolvedNode], stats);
 
   return {
     access: auth.nodeAccess(principal, node),

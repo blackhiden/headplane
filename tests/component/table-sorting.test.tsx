@@ -111,6 +111,7 @@ test("machines table shows owner display name before machine name and sorts its 
   await userEvent.click(screen.getByRole("button", { name: "Display Name" }));
   expect(rows()[0]).toHaveTextContent("zebra");
   expect(cells()[1]).toHaveTextContent("Amy Owner");
+  expect(cells()[1]).toHaveTextContent("alice");
 
   await userEvent.click(screen.getByRole("button", { name: "Display Name" }));
   expect(rows()[0]).toHaveTextContent("apple");

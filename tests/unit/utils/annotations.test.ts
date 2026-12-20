@@ -7,8 +7,36 @@ import {
   NOTE_RULE,
   isValidGroupName,
   normalizeAnnotationInput,
+  resolveHeadscaleUser,
   resolveMachineAnnotation,
 } from "~/utils/annotations";
+
+describe("resolveHeadscaleUser", () => {
+  const user = { id: "1", name: "old", createdAt: "2026-01-01T00:00:00Z" };
+
+  test("uses the latest Headscale user and applies local overrides", () => {
+    expect(
+      resolveHeadscaleUser(
+        user,
+        { ...user, name: "new", displayName: "Headscale Name" },
+        {
+          groups: [],
+          note: null,
+          displayName: "Local Name",
+          email: "local@example.com",
+        },
+      ),
+    ).toMatchObject({
+      name: "new",
+      displayName: "Local Name",
+      email: "local@example.com",
+    });
+  });
+
+  test("falls back to the node's owner when the user is missing from the latest list", () => {
+    expect(resolveHeadscaleUser(user, undefined, undefined)).toBe(user);
+  });
+});
 
 describe("isValidGroupName", () => {
   test("accepts plain and multi-word group names", () => {

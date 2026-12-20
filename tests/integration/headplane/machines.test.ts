@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
+import { action as registrationsAction } from "~/routes/api/registrations";
 import { loader as machineLoader } from "~/routes/machines/machine";
 import { machineAction } from "~/routes/machines/machine-actions";
 import { loader as machinesLoader } from "~/routes/machines/overview";
@@ -70,6 +71,32 @@ describe("machines on a real tailnet", () => {
     expect(statusOf(result)).toBe(302);
     const node = await pending.joined();
     expect((await node.machine()).user?.name).toBe("alice@");
+  });
+
+  test("a waiting machine is accepted from the pending registrations action", async () => {
+    const pending = await tailnet.pendingNode({ name: "pending-accept" });
+    const authId = pending.registerUrl.split("/register/")[1];
+
+    const result = await app.call(registrationsAction, "/api/registrations", {
+      as: owner,
+      form: { intent: "accept", auth_id: authId, user: "alice@" },
+    });
+
+    expect(statusOf(result)).toBe(200);
+    const node = await pending.joined();
+    expect((await node.machine()).user?.name).toBe("alice@");
+  });
+
+  test("a waiting machine is rejected from the pending registrations action", async () => {
+    const pending = await tailnet.pendingNode({ name: "pending-reject" });
+    const authId = pending.registerUrl.split("/register/")[1];
+
+    const result = await app.call(registrationsAction, "/api/registrations", {
+      as: owner,
+      form: { intent: "reject", auth_id: authId },
+    });
+
+    expect(statusOf(result)).toBe(200);
   });
 
   test("peers see a machine by its new name after a rename", async () => {

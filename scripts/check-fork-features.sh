@@ -48,6 +48,9 @@ for file in \
   "app/components/metadata-display.tsx" \
   "app/components/textarea.tsx" \
   "app/routes/users/dialogs/edit-user.tsx" \
+  "app/routes/api/registrations.ts" \
+  "app/layout/pending-registrations.tsx" \
+  "app/types/PendingRegistration.ts" \
   "drizzle/20261218000000_add_resource_annotations/migration.sql" \
   "drizzle/20261220000000_add_user_profile_annotations/migration.sql" \
   "CODE_GRAPH.md" \
@@ -174,6 +177,42 @@ else
   fail "Users overview is missing group filter or unlinked user annotation controls"
 fi
 
+# 3g. Pending registration approval
+PENDING_ACTION="app/routes/api/registrations.ts"
+if grep -q "pendingRegistrationsResource" "$PENDING_ACTION" && grep -q "api.auth.register" "$PENDING_ACTION" && grep -q "api.auth.reject" "$PENDING_ACTION"; then
+  pass "Pending registration action accepts and rejects requests ($PENDING_ACTION)"
+else
+  fail "Pending registration action is missing accept/reject wiring ($PENDING_ACTION)"
+fi
+
+PENDING_POPUP="app/layout/pending-registrations.tsx"
+if grep -q "Incoming authentication" "$PENDING_POPUP" && grep -q "/api/registrations" "$PENDING_POPUP"; then
+  pass "Pending registration popup renders and submits to the action ($PENDING_POPUP)"
+else
+  fail "Pending registration popup is missing its content or action target ($PENDING_POPUP)"
+fi
+
+LIVE_STORE="app/server/headscale/live-store.ts"
+if grep -q "pendingRegistrationsResource" "$LIVE_STORE"; then
+  pass "Live store polls pending registrations ($LIVE_STORE)"
+else
+  fail "Live store is missing the pending registrations resource ($LIVE_STORE)"
+fi
+
+AUTH_API="app/server/headscale/api/resources/auth.ts"
+if grep -q "v1/auth/pending" "$AUTH_API" && grep -q "listPending" "$AUTH_API"; then
+  pass "Auth API client lists pending registrations ($AUTH_API)"
+else
+  fail "Auth API client is missing pending registration support ($AUTH_API)"
+fi
+
+CAPABILITIES="app/server/headscale/api/capabilities.ts"
+if grep -q "pendingRegistrationsSupported" "$CAPABILITIES"; then
+  pass "Capabilities track pending registration support ($CAPABILITIES)"
+else
+  fail "Capabilities are missing pendingRegistrationsSupported ($CAPABILITIES)"
+fi
+
 # 4. Check Build Defines (vite.config.ts)
 VITE_CONFIG="vite.config.ts"
 if grep -q "__COMMIT_HASH__" "$VITE_CONFIG" && grep -q "__BUILD_TIME__" "$VITE_CONFIG"; then
@@ -214,6 +253,7 @@ if [ -f "$PRESERVATION_DOC" ]; then
       "agent|Fault tolerance and retry logic"
       "build-defines|__COMMIT_HASH__;__BUILD_TIME__"
       "custom-groups-notes|resource_annotations;resolveMachineAnnotation;update_metadata;edit-user.tsx;display_name;20261220000000_add_user_profile_annotations"
+      "pending-registrations|app/routes/api/registrations.ts;app/layout/pending-registrations.tsx;pendingRegistrationsResource;Incoming authentication;v1/auth/pending"
     )
 
     for entry in "${feature_entries[@]}"; do

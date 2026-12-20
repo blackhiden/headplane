@@ -7,6 +7,7 @@ import type { Principal } from "../web/auth";
 
 export type AuditAction =
   | "machine.register"
+  | "machine.reject"
   | "machine.rename"
   | "machine.expire"
   | "machine.rotate_key"
