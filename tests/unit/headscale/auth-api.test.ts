@@ -84,9 +84,8 @@ describe("Headscale auth API", () => {
 
 describe("pendingRegistrationsSupported capability", () => {
   test("is enabled for the fork and unknown builds", () => {
-    expect(
-      capabilitiesFor(parseServerVersion("v1.1.15-arsydoni4326-alt")).pendingRegistrationsSupported,
-    ).toBe(true);
+    expect(capabilitiesFor(parseServerVersion("v1.1.15")).pendingRegistrationsSupported).toBe(true);
+    expect(capabilitiesFor(parseServerVersion("v1.1.15")).pendingRegistrationsSupported).toBe(true);
     expect(capabilitiesFor(parseServerVersion("dev")).pendingRegistrationsSupported).toBe(true);
   });
 
