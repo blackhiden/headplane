@@ -82,14 +82,14 @@ COPY --from=js-base /run/drizzle /app/drizzle
 
 COPY --from=go-base /bin/hp_agent /usr/libexec/headplane/agent
 COPY --from=go-base /var/lib/headplane /var/lib/headplane
+COPY --from=go-base /bin/hp_healthcheck /bin/hp_healthcheck
 
 # Fake shell to inform the user that they should use the debug image
 COPY --from=go-base /bin/fake-sh /bin/sh
 COPY --from=go-base /bin/fake-sh /bin/bash
 
 COPY --from=go-base /bin/hp_healthcheck /bin/hp_healthcheck
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-	CMD ["/bin/hp_healthcheck"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["/bin/hp_healthcheck"]
 
 # Tells Headplane to publish its loopback healthcheck URL to this
 # file on startup; `hp_healthcheck` reads it. Docker-only — native
@@ -109,8 +109,7 @@ COPY --from=go-base /bin/hp_agent /usr/libexec/headplane/agent
 COPY --from=go-base /var/lib/headplane /var/lib/headplane
 COPY --from=go-base /bin/hp_healthcheck /bin/hp_healthcheck
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-	CMD ["/bin/hp_healthcheck"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["/bin/hp_healthcheck"]
 
 ENV HEADPLANE_LISTEN_FILE=/tmp/headplane-listen
 

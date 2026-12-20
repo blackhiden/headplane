@@ -7,6 +7,7 @@
 - A machine with no custom groups of its own now inherits the custom groups of its owning Headscale user, and keeps them in sync until the machine is given its own groups. The **Machines** and **Unlinked Headscale Users** tables can also be filtered by custom group.
 - The **Machines** table now shows **Display Name** (the machine owner's display name) before **Name** (the machine's given name), and both the **Machines** and **Unlinked Headscale Users** tables can be sorted by every column, including multi-value **Groups**.
 - Buttons, dialogs, form submissions, and navigation tabs/menu actions now show a spinner and disable while the request or page change is in progress.
+- Editing a Headscale user from the Users page now updates the owner display name and username shown on that user's machines, and the Machines table shows the owner username under **Display Name**.
 
 # 1.0.21 (December 17, 2026)
 

@@ -22,7 +22,11 @@ import {
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
 import { latestTailscaleVersion } from "~/server/tailscale-release";
 import { Capabilities } from "~/server/web/roles";
-import { resolveMachineAnnotation, type ResourceAnnotation } from "~/utils/annotations";
+import {
+  resolveHeadscaleUser,
+  resolveMachineAnnotation,
+  type ResourceAnnotation,
+} from "~/utils/annotations";
 import cn from "~/utils/cn";
 import { formatOS } from "~/utils/host-info";
 import {
@@ -85,6 +89,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     annotationService.listGroups(),
   ]);
   const annotations: Record<string, ResourceAnnotation> = Object.fromEntries(nodeAnnotations);
+  const usersById = new Map(users.map((user) => [user.id, user]));
+  nodes = nodes.map((node) => {
+    if (!node.user) return node;
+    const owner = resolveHeadscaleUser(
+      node.user,
+      usersById.get(node.user.id),
+      userAnnotations.get(node.user.id),
+    );
+    return owner === node.user ? node : { ...node, user: owner };
+  });
   for (const node of nodes) {
     const ownerGroups =
       node.user && !isTaggedDevicesUser(node.user)

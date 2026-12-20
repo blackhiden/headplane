@@ -60,8 +60,9 @@ functionality of the official Tailscale admin console.
   restarts, and do not change Headscale tags or ACL policy. A machine without
   its own groups inherits the custom groups of its owning Headscale user until
   it is given its own groups. The Machines list shows the owner's display name
-  before the machine's given name and can be filtered and sorted by custom
-  group, and every other column can be sorted.
+  with their username underneath before the machine's given name and can be
+  filtered and sorted by custom group, and every other column can be sorted.
+  Editing a Headscale user updates the owner name shown on their machines.
 
 - **FR-2.9**: Interactive node registrations waiting for an administrator are
   surfaced as a real-time popup for users with `write_machines`. The popup

@@ -1,3 +1,5 @@
+import type { User } from "~/types";
+
 export interface ResourceAnnotation {
   groups: string[];
   note: string | null;
@@ -23,6 +25,23 @@ export function resolveMachineAnnotation(
   return {
     groups: [...ownerGroups],
     note: annotation?.note ?? null,
+  };
+}
+
+export function resolveHeadscaleUser(
+  user: User,
+  latest: User | undefined,
+  annotation: ResourceAnnotation | undefined,
+): User {
+  const base = latest ?? user;
+  if (!annotation || (annotation.displayName == null && annotation.email == null)) {
+    return base;
+  }
+
+  return {
+    ...base,
+    displayName: annotation.displayName ?? base.displayName,
+    email: annotation.email ?? base.email,
   };
 }
 
