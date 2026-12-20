@@ -97,16 +97,18 @@ Stores multi-instance configuration for multi-headscale setups.
 
 ### 6. `resource_annotations` Table
 
-Stores Headplane-only custom groups and notes for machines and Headscale users. Rows live independently of Headscale and are removed when the machine or user is deleted through Headplane.
+Stores Headplane-only custom groups, notes, and user profile overrides for machines and Headscale users. Rows live independently of Headscale and are removed when the machine or user is deleted through Headplane.
 
-| Column          | Type          | Nullable | Description                                      |
-| --------------- | ------------- | -------- | ------------------------------------------------ |
-| `resource_type` | `TEXT`        | No       | Resource kind: `'machine'` or `'headscale_user'` |
-| `resource_id`   | `TEXT`        | No       | Headscale node ID or Headscale user ID           |
-| `groups`        | `TEXT` (JSON) | No       | JSON array of custom group names                 |
-| `note`          | `TEXT`        | Yes      | Free-form note, or `NULL` when empty             |
-| `created_at`    | `INTEGER`     | No       | Creation timestamp                               |
-| `updated_at`    | `INTEGER`     | No       | Last update timestamp                            |
+| Column          | Type          | Nullable | Description                                                 |
+| --------------- | ------------- | -------- | ----------------------------------------------------------- |
+| `resource_type` | `TEXT`        | No       | Resource kind: `'machine'` or `'headscale_user'`            |
+| `resource_id`   | `TEXT`        | No       | Headscale node ID or Headscale user ID                      |
+| `groups`        | `TEXT` (JSON) | No       | JSON array of custom group names                            |
+| `note`          | `TEXT`        | Yes      | Free-form note, or `NULL` when empty                        |
+| `display_name`  | `TEXT`        | Yes      | Headplane-local display name override for a user, or `NULL` |
+| `email`         | `TEXT`        | Yes      | Headplane-local email override for a user, or `NULL`        |
+| `created_at`    | `INTEGER`     | No       | Creation timestamp                                          |
+| `updated_at`    | `INTEGER`     | No       | Last update timestamp                                       |
 
 The primary key is the pair (`resource_type`, `resource_id`). The table has no foreign keys because its subjects live in Headscale; deleting a machine or user through Headplane also deletes its annotation.
 

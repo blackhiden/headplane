@@ -111,6 +111,7 @@ export default function HeadscaleUserRow({
           <>
             <HeadscaleUserMenu
               canEditGroups={canEditGroups}
+              existingGroups={existingGroups}
               onEditMetadata={canEditMetadata ? () => setMetadataOpen(true) : undefined}
               policyGroups={policyGroups}
               policyHasComments={policyHasComments}

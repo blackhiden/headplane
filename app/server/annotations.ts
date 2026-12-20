@@ -35,7 +35,12 @@ export function createAnnotationService(db: NodeSQLiteDatabase): AnnotationServi
         return;
       }
 
-      return { groups: row.groups, note: row.note };
+      return {
+        groups: row.groups,
+        note: row.note,
+        displayName: row.display_name,
+        email: row.email,
+      };
     },
 
     async list(resource) {
@@ -44,7 +49,17 @@ export function createAnnotationService(db: NodeSQLiteDatabase): AnnotationServi
         .from(resourceAnnotations)
         .where(eq(resourceAnnotations.resource_type, resource));
 
-      return new Map(rows.map((row) => [row.resource_id, { groups: row.groups, note: row.note }]));
+      return new Map(
+        rows.map((row) => [
+          row.resource_id,
+          {
+            groups: row.groups,
+            note: row.note,
+            displayName: row.display_name,
+            email: row.email,
+          },
+        ]),
+      );
     },
 
     async listGroups() {
@@ -64,7 +79,14 @@ export function createAnnotationService(db: NodeSQLiteDatabase): AnnotationServi
     },
 
     async update(resource, id, annotation) {
-      if (annotation.groups.length === 0 && annotation.note === null) {
+      const displayName = annotation.displayName ?? null;
+      const email = annotation.email ?? null;
+      if (
+        annotation.groups.length === 0 &&
+        annotation.note === null &&
+        displayName === null &&
+        email === null
+      ) {
         await db.delete(resourceAnnotations).where(whereResource(resource, id));
         return;
       }
@@ -77,6 +99,8 @@ export function createAnnotationService(db: NodeSQLiteDatabase): AnnotationServi
           resource_id: id,
           groups: annotation.groups,
           note: annotation.note,
+          display_name: displayName,
+          email,
           created_at: now,
           updated_at: now,
         })
@@ -85,6 +109,8 @@ export function createAnnotationService(db: NodeSQLiteDatabase): AnnotationServi
           set: {
             groups: annotation.groups,
             note: annotation.note,
+            display_name: displayName,
+            email,
             updated_at: now,
           },
         });

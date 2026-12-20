@@ -187,13 +187,19 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const unlinkedHeadscaleUsers: UnlinkedHeadscaleUser[] = apiUsers
     .filter((u) => !claimedIds.has(u.id))
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((u) => ({
-      ...u,
-      machines: nodes.filter((n) => n.user?.id === u.id),
-      profilePicUrl: resolveProfilePic(u.email, u.profilePicUrl),
-      groups: groupsByUser.get(u.name) ?? [],
-      annotation: annotationsByUser.get(u.id),
-    }));
+    .map((u) => {
+      const annotation = annotationsByUser.get(u.id);
+      const email = annotation?.email ?? u.email;
+      return {
+        ...u,
+        displayName: annotation?.displayName ?? u.displayName,
+        email,
+        machines: nodes.filter((n) => n.user?.id === u.id),
+        profilePicUrl: resolveProfilePic(email, u.profilePicUrl),
+        groups: groupsByUser.get(u.name) ?? [],
+        annotation,
+      };
+    });
 
   // Build linkable Headscale users for admin link dialog
   const headscaleUsersForLink = apiUsers.map((u) => ({

@@ -107,6 +107,16 @@ Other roles can't pick a user for themselves, because a link grants access to
 that user's machines and auth keys. Until someone links them, their home page
 asks them to contact an administrator.
 
+### Editing Headscale users
+
+The **Unlinked Headscale Users** table has an **Edit** menu on each row. It
+changes the user's **Username**, **Display Name**, **Email**, and custom
+**Groups**. Renaming a user in Headscale doesn't update ACL policies that refer
+to the old username. Display name and email are saved in Headplane because
+Headscale has no API to update them after creation; clearing either field falls
+back to Headscale's value. Users managed by OIDC can't be renamed, but their
+display name, email, and groups can still be edited.
+
 ### What a link allows
 
 Roles that can't manage machines (auditors and viewers) can still rename,

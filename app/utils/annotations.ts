@@ -1,6 +1,9 @@
 export interface ResourceAnnotation {
   groups: string[];
   note: string | null;
+  // Headplane-local overrides for Headscale users. Machines leave these unset.
+  displayName?: string | null;
+  email?: string | null;
 }
 
 // A machine's own groups override its owner's. While it has none, it inherits

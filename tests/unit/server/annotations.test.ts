@@ -27,8 +27,43 @@ describe("annotation service", () => {
     expect(await annotations.get("machine", "node-1")).toEqual({
       groups: ["Office", "Personal Server"],
       note: "Updated",
+      displayName: null,
+      email: null,
     });
     expect(await annotations.get("headscale_user", "node-1")).toBeUndefined();
+  });
+
+  test("stores display name and email overrides for Headscale users", async () => {
+    await annotations.update("headscale_user", "user-1", {
+      groups: [],
+      note: null,
+      displayName: "Profile Person",
+      email: "profile@example.com",
+    });
+
+    expect(await annotations.get("headscale_user", "user-1")).toEqual({
+      groups: [],
+      note: null,
+      displayName: "Profile Person",
+      email: "profile@example.com",
+    });
+  });
+
+  test("clearing profile overrides removes the stored record", async () => {
+    await annotations.update("headscale_user", "user-1", {
+      groups: [],
+      note: null,
+      displayName: "Profile Person",
+      email: "profile@example.com",
+    });
+    await annotations.update("headscale_user", "user-1", {
+      groups: [],
+      note: null,
+      displayName: null,
+      email: null,
+    });
+
+    expect(await annotations.get("headscale_user", "user-1")).toBeUndefined();
   });
 
   test("clearing groups and note removes the stored record", async () => {
@@ -64,6 +99,8 @@ describe("annotation service", () => {
     expect(await annotations.get("machine", "node-2")).toEqual({
       groups: ["Office"],
       note: null,
+      displayName: null,
+      email: null,
     });
   });
 });

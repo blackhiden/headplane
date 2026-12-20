@@ -284,6 +284,7 @@ graph TD
 - **Key Functions/Logic:**
   - Loads users from DB and Headscale, computes groups from policy.
   - Supports user linking, unlinking, role assignment, deletion.
+  - Applies Headplane-local display name and email overrides to unlinked Headscale users and edits usernames, display names, emails, and custom groups through the **Edit** menu.
 
 #### [app/routes/acls/overview.tsx]
 

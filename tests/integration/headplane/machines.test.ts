@@ -337,7 +337,12 @@ describe.for(testedVersions())("machine owners and expiry on Headscale %s", (ver
       annotations: Record<string, { groups: string[]; note: string | null }>;
       existingGroups: string[];
     };
-    expect(listed.annotations[node.id]).toEqual({ groups: ["Office", "Personal Server"], note });
+    expect(listed.annotations[node.id]).toEqual({
+      groups: ["Office", "Personal Server"],
+      note,
+      displayName: null,
+      email: null,
+    });
     expect(listed.existingGroups).toEqual(expect.arrayContaining(["Office", "Personal Server"]));
 
     const page = await waitFor("the machine page to show its annotation", async () => {
@@ -345,7 +350,12 @@ describe.for(testedVersions())("machine owners and expiry on Headscale %s", (ver
         as: owner,
         params: { id: node.id },
       })) as { annotation?: unknown };
-      expect(result.annotation).toEqual({ groups: ["Office", "Personal Server"], note });
+      expect(result.annotation).toEqual({
+        groups: ["Office", "Personal Server"],
+        note,
+        displayName: null,
+        email: null,
+      });
       return result;
     });
     expect(page).toBeDefined();
@@ -397,6 +407,8 @@ describe.for(testedVersions())("machine owners and expiry on Headscale %s", (ver
     expect(overridden.annotations[node.id]).toEqual({
       groups: ["Personal Server"],
       note: "Kept separately",
+      displayName: null,
+      email: null,
     });
   });
 });

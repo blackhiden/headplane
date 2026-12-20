@@ -85,11 +85,11 @@ describe("creating users", () => {
   });
 });
 
-describe("renaming users", () => {
+describe("editing users", () => {
   test("renames the user in Headscale", async () => {
     const user = await tailnet.user(name("heidi"));
 
-    const result = await act({ intent: "rename", headscale_user_id: user.id, name: name("hedy") });
+    const result = await act({ intent: "edit", headscale_user_id: user.id, name: name("hedy") });
 
     expect(statusOf(result)).toBe(200);
     expect((await tailnet.api.users.list({ id: user.id }))[0].name).toBe(name("hedy"));
@@ -99,7 +99,7 @@ describe("renaming users", () => {
     const user = await tailnet.user(name("ivan"));
     await tailnet.user(name("judy"));
 
-    const result = await act({ intent: "rename", headscale_user_id: user.id, name: name("judy") });
+    const result = await act({ intent: "edit", headscale_user_id: user.id, name: name("judy") });
 
     expect(result).toMatchObject({
       data: { errors: { form: `A user named ${name("judy")} already exists.` } },
@@ -108,9 +108,64 @@ describe("renaming users", () => {
   });
 
   test("says so when the user is already gone", async () => {
-    const result = await act({ intent: "rename", headscale_user_id: "99999", name: name("kim") });
+    const result = await act({ intent: "edit", headscale_user_id: "99999", name: name("kim") });
 
     expect(statusOf(result)).toBe(404);
+  });
+
+  test("saves display name, email, and groups in Headplane", async () => {
+    const user = await tailnet.user(name("profile"));
+
+    const result = await act({
+      intent: "edit",
+      headscale_user_id: user.id,
+      name: user.name,
+      display_name: "Profile Person",
+      email: "profile@example.com",
+      groups: ["Office"],
+    });
+    expect(statusOf(result)).toBe(200);
+
+    const data = (await app.call(loader, "/users", { as: owner.cookie })) as LoaderData;
+    const unlinked = data.unlinkedHeadscaleUsers.find((entry) => entry.id === user.id)!;
+    expect(unlinked.displayName).toBe("Profile Person");
+    expect(unlinked.email).toBe("profile@example.com");
+    expect(unlinked.annotation).toEqual({
+      groups: ["Office"],
+      note: null,
+      displayName: "Profile Person",
+      email: "profile@example.com",
+    });
+  });
+
+  test("editing groups and note keeps the display name and email overrides", async () => {
+    const user = await tailnet.user(name("keep"));
+
+    await act({
+      intent: "edit",
+      headscale_user_id: user.id,
+      name: user.name,
+      display_name: "Keep Me",
+      email: "keep@example.com",
+      groups: [],
+    });
+    await act({
+      intent: "update_metadata",
+      headscale_user_id: user.id,
+      groups: ["Office"],
+      note: "Note",
+    });
+
+    const data = (await app.call(loader, "/users", { as: owner.cookie })) as LoaderData;
+    const unlinked = data.unlinkedHeadscaleUsers.find((entry) => entry.id === user.id)!;
+    expect(unlinked.displayName).toBe("Keep Me");
+    expect(unlinked.email).toBe("keep@example.com");
+    expect(unlinked.annotation).toEqual({
+      groups: ["Office"],
+      note: "Note",
+      displayName: "Keep Me",
+      email: "keep@example.com",
+    });
   });
 });
 
@@ -369,6 +424,8 @@ describe("groups and notes", () => {
     expect(unlinked.annotation).toEqual({
       groups: ["Office", "Personal Server"],
       note: "Owns the office server.",
+      displayName: null,
+      email: null,
     });
     expect(data.existingGroups).toEqual(["Office", "Personal Server"]);
   });

@@ -110,23 +110,47 @@ export const userAction = createAction({
         return ok(`${input.user_ids.length} ${userCount(input.user_ids.length)} enabled`);
       },
     },
-    rename: {
-      fields: { headscale_user_id: id, name: username },
-      async handler(input, { api, refresh }) {
-        const users = await api.users.list({ id: input.headscale_user_id });
-        const user = users.find((user) => user.id === input.headscale_user_id);
-        if (!user) {
+    edit: {
+      fields: {
+        headscale_user_id: id,
+        name: username,
+        display_name: optionalText,
+        email: optionalText,
+        groups: list(),
+      },
+      async handler(input, { api, annotations, refresh }) {
+        const [user] = await api.users.list({ id: input.headscale_user_id });
+        if (!user || user.id !== input.headscale_user_id) {
           throw new ActionError("This user no longer exists.", 404);
         }
 
-        if (user.provider === "oidc") {
-          throw new ActionError("Users managed by OIDC can't be renamed.", 403);
+        const existing = await annotations.get("headscale_user", user.id);
+        const parsed = normalizeAnnotationInput(input.groups, existing?.note ?? "");
+        if (!parsed.ok) {
+          return invalid({ form: parsed.error });
         }
 
-        await requireFreeName(api, input.name);
-        await api.users.rename(user.id, input.name);
+        if (input.name !== user.name) {
+          if (user.provider === "oidc") {
+            throw new ActionError("Users managed by OIDC can't be renamed.", 403);
+          }
+
+          await requireFreeName(api, input.name);
+          await api.users.rename(user.id, input.name);
+        }
+
+        await annotations.update("headscale_user", user.id, {
+          groups: parsed.annotation.groups,
+          note: parsed.annotation.note,
+          displayName:
+            input.display_name && input.display_name !== user.displayName
+              ? input.display_name
+              : null,
+          email: input.email && input.email !== user.email ? input.email : null,
+        });
+
         await refresh();
-        return ok("User renamed");
+        return ok("User updated");
       },
     },
     reassign: {
@@ -232,7 +256,12 @@ export const userAction = createAction({
           throw new ActionError("This user no longer exists.", 404);
         }
 
-        await annotations.update("headscale_user", user.id, parsed.annotation);
+        const existing = await annotations.get("headscale_user", user.id);
+        await annotations.update("headscale_user", user.id, {
+          ...parsed.annotation,
+          displayName: existing?.displayName ?? null,
+          email: existing?.email ?? null,
+        });
         return ok("Groups and note updated");
       },
     },

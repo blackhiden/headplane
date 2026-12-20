@@ -4,37 +4,37 @@ import { useState } from "react";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "~/components/menu";
 
 import Delete from "../dialogs/delete-user";
-import Rename from "../dialogs/rename-user";
+import Edit from "../dialogs/edit-user";
 import UserGroups from "../dialogs/user-groups";
 import type { UnlinkedHeadscaleUser } from "../overview";
 
 interface HeadscaleUserMenuProps {
   user: UnlinkedHeadscaleUser;
   canEditGroups?: boolean;
+  existingGroups?: string[];
   onEditMetadata?: () => void;
   policyGroups?: string[];
   policyHasComments?: boolean;
 }
 
-type Modal = "rename" | "groups" | "delete" | null;
+type Modal = "edit" | "groups" | "delete" | null;
 
 export default function HeadscaleUserMenu({
   user,
   canEditGroups,
+  existingGroups,
   onEditMetadata,
   policyGroups,
   policyHasComments,
 }: HeadscaleUserMenuProps) {
   const [modal, setModal] = useState<Modal>(null);
 
-  // Headscale-managed OIDC users cannot be renamed via the API.
-  const canRename = user.provider !== "oidc";
-
   return (
     <>
-      {modal === "rename" && canRename && (
-        <Rename
-          isOpen={modal === "rename"}
+      {modal === "edit" && (
+        <Edit
+          existingGroups={existingGroups}
+          isOpen={modal === "edit"}
           setIsOpen={(isOpen) => {
             if (!isOpen) setModal(null);
           }}
@@ -73,10 +73,10 @@ export default function HeadscaleUserMenu({
           <Ellipsis className="h-5" />
         </MenuTrigger>
         <MenuContent>
-          {canRename && <MenuItem onClick={() => setModal("rename")}>Rename</MenuItem>}
+          <MenuItem onClick={() => setModal("edit")}>Edit</MenuItem>
           {onEditMetadata && <MenuItem onClick={onEditMetadata}>Edit groups &amp; note</MenuItem>}
           {canEditGroups && <MenuItem onClick={() => setModal("groups")}>Edit ACL groups</MenuItem>}
-          {(canRename || canEditGroups || onEditMetadata) && <MenuSeparator />}
+          <MenuSeparator />
           <MenuItem variant="danger" onClick={() => setModal("delete")}>
             Delete
           </MenuItem>

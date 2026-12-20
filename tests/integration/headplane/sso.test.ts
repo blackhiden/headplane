@@ -97,7 +97,7 @@ describe.for(testedVersions())("single sign-on with Headscale %s", (version) => 
     const user = await registerDevice("alice-desktop", "alice@allowed.test");
     const result = await app.call(userAction, "/users", {
       as: owner,
-      form: { intent: "rename", headscale_user_id: user.id, name: "renamed" },
+      form: { intent: "edit", headscale_user_id: user.id, name: "renamed" },
     });
 
     expect(statusOf(result)).toBe(403);

@@ -26,7 +26,9 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
       "app/components/metadata-dialog.tsx",
       "app/components/metadata-display.tsx",
       "app/components/textarea.tsx",
+      "app/routes/users/dialogs/edit-user.tsx",
       "drizzle/20261218000000_add_resource_annotations/migration.sql",
+      "drizzle/20261220000000_add_user_profile_annotations/migration.sql",
       "CODE_GRAPH.md",
       "SCHEMA.md",
       "docs/MERGE-PRESERVATION.md",
@@ -65,7 +67,14 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
       { id: "build-defines", tokens: ["__COMMIT_HASH__", "__BUILD_TIME__"] },
       {
         id: "custom-groups-notes",
-        tokens: ["resource_annotations", "resolveMachineAnnotation", "update_metadata"],
+        tokens: [
+          "resource_annotations",
+          "resolveMachineAnnotation",
+          "update_metadata",
+          "edit-user.tsx",
+          "display_name",
+          "20261220000000_add_user_profile_annotations",
+        ],
       },
     ];
 

@@ -291,19 +291,31 @@ separate from Headscale ACL policy groups and tags: the ACL group editor is
 labelled **Edit ACL groups**, while the custom metadata dialog is opened from
 the Groups and Note columns or **Edit groups & note**.
 
+The **Unlinked Headscale Users** table also has an **Edit** menu (replacing the
+old **Rename** menu) that edits a Headscale user's **Username**, **Display
+Name**, **Email**, and custom **Groups** in one dialog. Headscale's API has no
+endpoint to update a user's display name or email after creation, so Headplane
+stores those two fields as local overrides in `resource_annotations` alongside
+the custom groups. Clearing either field falls back to Headscale's value.
+
 - **Core storage and service:**
   - `app/server/db/schema.ts` — `resourceAnnotations` table definition and
-    exported record/insert types.
+    exported record/insert types, including the `display_name` and `email`
+    override columns.
   - `drizzle/20261218000000_add_resource_annotations/migration.sql` — creates
     `resource_annotations` with primary key
     `(resource_type, resource_id)` and JSON `groups` plus nullable `note`.
+  - `drizzle/20261220000000_add_user_profile_annotations/migration.sql` — adds
+    the nullable `display_name` and `email` override columns.
   - `app/server/annotations.ts` — `createAnnotationService` with `get`, `list`,
     `listGroups`, `update`, and `remove`. Rows are keyed per resource with
-    `resource_type` equal to `"machine"` or `"headscale_user"`.
+    `resource_type` equal to `"machine"` or `"headscale_user"`. User rows also
+    carry `displayName` and `email` overrides.
   - `app/server/context.ts` — exposes `annotationsContext` wired to
     `createAnnotationService(db)`.
   - `app/utils/annotations.ts` — `normalizeAnnotationInput`, group validation
-    (1–40 characters, no control characters), note limit (1000 characters), and
+    (1–40 characters, no control characters), note limit (1000 characters),
+    `ResourceAnnotation` (with optional `displayName`/`email`), and
     `resolveMachineAnnotation` for group inheritance.
 - **Machine integration:**
   - `app/routes/machines/machine-actions.ts` — `update_metadata` intent and
@@ -317,14 +329,20 @@ the Groups and Note columns or **Edit groups & note**.
   - `app/routes/machines/machine.tsx` also displays Groups and Note attributes
     on the detail page and prefills inherited groups in the dialog.
 - **User integration:**
-  - `app/routes/users/user-actions.ts` — `update_metadata` intent and
-    annotation removal on delete/batch delete.
+  - `app/routes/users/user-actions.ts` — `edit` intent (renames in Headscale and
+    saves display name, email, and custom groups), `update_metadata` intent
+    (preserves the display name and email overrides), and annotation removal on
+    delete/batch delete.
+  - `app/routes/users/dialogs/edit-user.tsx` — the **Edit** dialog for unlinked
+    Headscale users with **Username**, **Display Name**, **Email**, and
+    **Groups** fields. OIDC-managed users can't be renamed, but the other fields
+    remain editable.
   - `app/routes/users/overview.tsx`, `components/headplane-user-row.tsx`,
     `components/headscale-user-row.tsx`, `components/menu.tsx`,
     `components/headscale-user-menu.tsx`, `dialogs/user-groups.tsx` — loads and
     edits annotations for linked Headplane users and unlinked Headscale users,
-    and provides the **Group** filter on the **Unlinked Headscale Users** table
-    (`?group=...`).
+    applies the display name and email overrides to unlinked users, and provides
+    the **Group** filter on the **Unlinked Headscale Users** table (`?group=...`).
 - **Shared UI:**
   - `app/components/metadata-dialog.tsx` — shared Groups + Note dialog
     submitting `update_metadata`.
@@ -338,17 +356,27 @@ the Groups and Note columns or **Edit groups & note**.
     its own groups they override the inherited groups. Tagged-devices
     placeholder users are not treated as owners. Existing machines with empty
     groups inherit on load.
-  - Empty groups and an empty note remove the stored row. Deleting a machine or
-    Headscale user through Headplane removes its annotation.
+  - The **Edit** menu on the **Unlinked Headscale Users** table edits **Username**
+    (a Headscale rename), **Display Name**, **Email**, and custom **Groups**.
+    Display name and email are stored in Headplane as overrides because
+    Headscale has no API to update them; clearing a field falls back to
+    Headscale's value. OIDC-managed users can't be renamed, but their display
+    name, email, and groups can still be edited.
+  - `update_metadata` preserves the display name and email overrides, and
+    `edit` preserves the note. Empty groups, note, display name, and email
+    remove the stored row. Deleting a machine or Headscale user through
+    Headplane removes its annotation.
   - Annotation edits require `write_machines` (with full machine access for the
     row UI) or `write_users`; they never change ACL policy, tags, or tailnet
     access.
 - **Tests:**
-  - `tests/unit/server/annotations.test.ts`
+  - `tests/unit/server/annotations.test.ts` (annotation CRUD and profile
+    overrides)
   - `tests/unit/utils/annotations.test.ts`
   - `tests/integration/headplane/machines.test.ts` (annotation CRUD and owner
     group inheritance)
-  - `tests/integration/headplane/users.test.ts` (user annotation CRUD)
+  - `tests/integration/headplane/users.test.ts` (user annotation CRUD, `edit`
+    intent, and profile overrides)
   - `tests/integration/headplane/permissions.test.ts` (`update_metadata`
     permission coverage)
 - **Why it is vulnerable during upstream merges:**
@@ -358,18 +386,20 @@ the Groups and Note columns or **Edit groups & note**.
     `app/routes/machines/machine-actions.ts`, `app/routes/users/overview.tsx`,
     `app/routes/users/user-actions.ts`, and the row/filter/menu components.
   - Upstream syncs can replace route files wholesale, dropping the annotation
-    loader, `update_metadata` intent, delete cleanup, inherited groups, or
-    group filters. The migration must never be deleted or reordered.
+    loader, `edit`/`update_metadata` intents, delete cleanup, inherited groups,
+    profile overrides, or group filters. The migrations must never be deleted or
+    reordered.
   - The ACL policy group editor must remain distinct from these Headplane-local
     groups; do not collapse the two concepts or remove the **Edit ACL groups**
     label distinction.
 - **Conflict rule:**
-  - Keep the `resource_annotations` table, migration, annotation service,
-    `annotationsContext`, `update_metadata` actions, `resolveMachineAnnotation`,
-    metadata UI components, group filters, tests, and docs.
+  - Keep the `resource_annotations` table, both migrations, annotation service,
+    `annotationsContext`, `edit` and `update_metadata` actions,
+    `resolveMachineAnnotation`, `edit-user.tsx`, metadata UI components, group
+    filters, tests, and docs.
   - When merging upstream versions of the Machines/Users routes, manually
-    re-apply annotation loading, inherited groups, action intents, row cells,
-    menu entries, delete cleanup, and `?group=...` filters.
+    re-apply annotation loading, inherited groups, profile overrides, action
+    intents, row cells, menu entries, delete cleanup, and `?group=...` filters.
 - **Restore:**
   ```bash
   git checkout <last-good-commit> -- \
@@ -378,6 +408,7 @@ the Groups and Note columns or **Edit groups & note**.
     app/server/db/schema.ts \
     app/server/context.ts \
     drizzle/20261218000000_add_resource_annotations \
+    drizzle/20261220000000_add_user_profile_annotations \
     app/components/metadata-dialog.tsx \
     app/components/metadata-display.tsx \
     app/components/textarea.tsx \
@@ -393,8 +424,8 @@ the Groups and Note columns or **Edit groups & note**.
   pnpm run build
   ```
 - **CI and guard:** `scripts/check-fork-features.sh` verifies the annotation
-  files, schema/context/action integration, and this document block. The
-  matching marker entry is also checked by
+  files, both migrations, schema/context/action integration, the `edit` intent,
+  and this document block. The matching marker entry is also checked by
   `tests/unit/auth/merge-preservation.test.ts`.
 
 See `docs/SPECIFICATION.md` (FR-2.8, FR-3.3) and `docs/features/acls.mdx` for

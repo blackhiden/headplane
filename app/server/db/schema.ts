@@ -86,6 +86,9 @@ export const resourceAnnotations = sqliteTable(
     resource_id: text("resource_id").notNull(),
     groups: text("groups", { mode: "json" }).$type<string[]>().notNull(),
     note: text("note"),
+    // Headplane-local overrides for Headscale users. Machines leave these null.
+    display_name: text("display_name"),
+    email: text("email"),
     created_at: integer("created_at", { mode: "timestamp" })
       .notNull()
       .$default(() => new Date()),

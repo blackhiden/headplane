@@ -65,16 +65,17 @@ functionality of the official Tailscale admin console.
 
 ### FR-3: Users
 
-- **FR-3.1**: Users can be created, renamed, and deleted. Users that still
-  own machines cannot be deleted.
-- **FR-3.2**: Usernames are validated before creation/rename so that
-  Headplane does not accept names Headscale allows but ACL policy can never
-  match.
+- **FR-3.1**: Users can be created, edited, and deleted. Editing a Headscale
+  user changes the username (a Headscale rename), display name, email, and
+  custom groups. Users that still own machines cannot be deleted.
+- **FR-3.2**: Usernames are validated before creation/edit so that Headplane
+  does not accept names Headscale allows but ACL policy can never match.
 - **FR-3.3**: Headscale users can be classified with custom groups and edited
   with a free-form note from the Users page, stored in Headplane's SQLite
-  database and separate from ACL policy groups, tags, and access rules. The
-  Unlinked Headscale Users table can be filtered and sorted by custom group,
-  and every other column can be sorted.
+  database and separate from ACL policy groups, tags, and access rules. Display
+  name and email overrides are stored the same way because Headscale has no API
+  to update them after creation. The Unlinked Headscale Users table can be
+  filtered and sorted by custom group, and every other column can be sorted.
 
 ### FR-4: Access Control Lists
 

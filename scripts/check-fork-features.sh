@@ -47,7 +47,9 @@ for file in \
   "app/components/metadata-dialog.tsx" \
   "app/components/metadata-display.tsx" \
   "app/components/textarea.tsx" \
+  "app/routes/users/dialogs/edit-user.tsx" \
   "drizzle/20261218000000_add_resource_annotations/migration.sql" \
+  "drizzle/20261220000000_add_user_profile_annotations/migration.sql" \
   "CODE_GRAPH.md" \
   "SCHEMA.md" \
   "docs/MERGE-PRESERVATION.md"; do
@@ -115,10 +117,10 @@ else
 fi
 
 DB_SCHEMA_ANNOTATIONS="app/server/db/schema.ts"
-if grep -q "resource_annotations" "$DB_SCHEMA_ANNOTATIONS" && grep -q "resourceAnnotations" "$DB_SCHEMA_ANNOTATIONS"; then
-  pass "Database schema supports resource annotations ($DB_SCHEMA_ANNOTATIONS)"
+if grep -q "resource_annotations" "$DB_SCHEMA_ANNOTATIONS" && grep -q "resourceAnnotations" "$DB_SCHEMA_ANNOTATIONS" && grep -q "display_name" "$DB_SCHEMA_ANNOTATIONS"; then
+  pass "Database schema supports resource annotations and user profile overrides ($DB_SCHEMA_ANNOTATIONS)"
 else
-  fail "Database schema is missing resource annotation support ($DB_SCHEMA_ANNOTATIONS)"
+  fail "Database schema is missing resource annotation or user profile override support ($DB_SCHEMA_ANNOTATIONS)"
 fi
 
 CONTEXT_ANNOTATIONS="app/server/context.ts"
@@ -140,6 +142,24 @@ if grep -q "update_metadata" "$USER_ACTIONS" && grep -q 'annotations.remove("hea
   pass "User actions support annotation updates and cleanup ($USER_ACTIONS)"
 else
   fail "User actions are missing annotation updates or cleanup ($USER_ACTIONS)"
+fi
+
+if grep -q "edit: {" "$USER_ACTIONS" && grep -q "display_name" "$USER_ACTIONS"; then
+  pass "User actions support editing usernames, display names, emails, and groups ($USER_ACTIONS)"
+else
+  fail "User actions are missing the edit intent ($USER_ACTIONS)"
+fi
+
+if grep -q 'intent="edit"' app/routes/users/dialogs/edit-user.tsx && grep -q "display_name" app/routes/users/dialogs/edit-user.tsx; then
+  pass "Unlinked Headscale users have an Edit dialog"
+else
+  fail "Unlinked Headscale users are missing the Edit dialog"
+fi
+
+if grep -q "annotation?.displayName" app/routes/users/overview.tsx && grep -q "annotation?.email" app/routes/users/overview.tsx; then
+  pass "Users overview applies display name and email overrides"
+else
+  fail "Users overview is missing display name or email overrides"
 fi
 
 if grep -q "resolveMachineAnnotation" app/routes/machines/overview.tsx && grep -q "filterGroup" app/routes/machines/overview.tsx; then
@@ -193,7 +213,7 @@ if [ -f "$PRESERVATION_DOC" ]; then
       "backend|/api/admin/server-info"
       "agent|Fault tolerance and retry logic"
       "build-defines|__COMMIT_HASH__;__BUILD_TIME__"
-      "custom-groups-notes|resource_annotations;resolveMachineAnnotation;update_metadata"
+      "custom-groups-notes|resource_annotations;resolveMachineAnnotation;update_metadata;edit-user.tsx;display_name;20261220000000_add_user_profile_annotations"
     )
 
     for entry in "${feature_entries[@]}"; do
