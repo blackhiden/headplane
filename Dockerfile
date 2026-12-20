@@ -1,4 +1,5 @@
-ARG GO_IMAGE=golang:1.27.3
+ARG GO_IMAGE=golang:latest
+ARG NODE_IMAGE=node:latest
 
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS go-base
 WORKDIR /run
@@ -99,8 +100,24 @@ ENV HEADPLANE_LISTEN_FILE=/tmp/headplane-listen
 WORKDIR /app
 CMD [ "/app/build/server/index.js" ]
 
-FROM node:24-alpine AS debug-shell
-RUN apk add --no-cache bash curl
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS debug-shell
+ENV TZ="Asia/Jakarta"
+RUN [ ! -f /etc/localtime ] && ln -s /usr/share/zoneinfo/$TZ /etc/localtime; 	\
+    echo $TZ > /etc/timezone
+
+RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    set -eux; \
+    apt update -y; \
+    apt install -y --no-install-recommends ca-certificates curl; \
+    apt-mark showmanual > /savedAptMark.txt
+RUN set -eux;   \
+    apt-mark auto '.*' > /dev/null ;    \
+    apt-mark manual $(cat /savedAptMark.txt) > /dev/null;       \
+    apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false;     \
+    apt-get clean;     \
+    apt-get autoclean;     \
+    rm -rf /var/lib/apt/lists/*
 
 COPY --from=js-base /run/build /app/build
 COPY --from=js-base /run/drizzle /app/drizzle
