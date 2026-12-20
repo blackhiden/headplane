@@ -291,7 +291,7 @@ export default function Page({ loaderData, actionData }: Route.ComponentProps) {
             </select>
           </div>
 
-          <Button type="submit" variant="heavy" disabled={isSettingsSubmitting}>
+          <Button pending={isSettingsSubmitting} type="submit" variant="heavy">
             <Save className="mr-2 h-4 w-4" />
             {isSettingsSubmitting ? "Saving..." : "Save Settings"}
           </Button>
@@ -383,7 +383,7 @@ export default function Page({ loaderData, actionData }: Route.ComponentProps) {
             </div>
           </div>
 
-          <Button type="submit" variant="heavy" disabled={isPasswordSubmitting}>
+          <Button pending={isPasswordSubmitting} type="submit" variant="heavy">
             {isPasswordSubmitting ? "Changing Password..." : "Change Password"}
           </Button>
         </passwordFetcher.Form>

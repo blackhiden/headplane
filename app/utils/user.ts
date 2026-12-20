@@ -13,6 +13,14 @@ export function getUserDisplayName(user: User): string {
   return user.name || user.displayName || user.email || user.id;
 }
 
+export function getUserDisplayNameOrUsername(user: User): string {
+  if (isTaggedDevicesUser(user)) {
+    return "Tag-owned";
+  }
+
+  return user.displayName || user.name || user.email || user.id;
+}
+
 export function sortUsersByDisplayName(users: User[]): User[] {
   return users.toSorted((a, b) => getUserDisplayName(a).localeCompare(getUserDisplayName(b)));
 }

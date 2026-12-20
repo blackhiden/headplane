@@ -1,6 +1,6 @@
 import { Eye, EyeOff, Save } from "lucide-react";
 import { useState } from "react";
-import { Form, redirect, Link, useFetcher } from "react-router";
+import { Form, redirect, Link, useFetcher, useNavigation } from "react-router";
 
 import Button from "~/components/button";
 import Card from "~/components/card";
@@ -347,6 +347,9 @@ export default function AdminRoute({ loaderData, actionData }: Route.ComponentPr
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showApiKey, setShowApiKey] = useState(false);
   const apiKeyFetcher = useFetcher();
+  const navigation = useNavigation();
+  const isResettingPassword =
+    navigation.state === "submitting" && navigation.formData?.get("_action") === "reset-password";
 
   return (
     <>
@@ -428,7 +431,7 @@ export default function AdminRoute({ loaderData, actionData }: Route.ComponentPr
             />
           </div>
 
-          <Button type="submit" variant="heavy">
+          <Button pending={isResettingPassword} type="submit" variant="heavy">
             Reset Password
           </Button>
         </Form>
@@ -497,7 +500,12 @@ export default function AdminRoute({ loaderData, actionData }: Route.ComponentPr
             </p>
           </div>
 
-          <Button type="submit" variant="heavy" disabled={loaderData.apiKeyManagedExternally}>
+          <Button
+            disabled={loaderData.apiKeyManagedExternally}
+            pending={apiKeyFetcher.state !== "idle"}
+            type="submit"
+            variant="heavy"
+          >
             <Save className="h-4 w-4" />
             Save API Key
           </Button>

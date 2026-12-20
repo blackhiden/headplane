@@ -54,6 +54,10 @@ export function useReorder(intent: string, field: string) {
     const item = list[index];
     const id = idOf(item, scope);
     const isEdge = (dir: Direction) => (dir === "up" ? index === 0 : index === list.length - 1);
+    const pendingDirection =
+      pending && isPendingFor(scope) && pending.get(field) === item
+        ? (pending.get("direction") as Direction)
+        : undefined;
 
     return (
       <div
@@ -66,6 +70,7 @@ export function useReorder(intent: string, field: string) {
         <Button
           aria-label={`Move ${item} up`}
           disabled={isEdge("up")}
+          pending={pendingDirection === "up"}
           onClick={() => move(item, "up", scope)}
           onFocus={() => setFocusTarget(undefined)}
           ref={focusRef(id, isEdge, "up")}
@@ -77,6 +82,7 @@ export function useReorder(intent: string, field: string) {
         <Button
           aria-label={`Move ${item} down`}
           disabled={isEdge("down")}
+          pending={pendingDirection === "down"}
           onClick={() => move(item, "down", scope)}
           onFocus={() => setFocusTarget(undefined)}
           ref={focusRef(id, isEdge, "down")}

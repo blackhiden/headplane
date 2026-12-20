@@ -219,6 +219,7 @@ export default function Page({
           !parsed.ok ||
           codePolicy === policy
         }
+        pending={fetcher.state !== "idle"}
         onClick={() => {
           fetcher.submit({ intent: "save", policy: codePolicy }, { method: "POST" });
         }}

@@ -231,6 +231,7 @@ function CreateApiKeyDialog({
     <Dialog isOpen={isOpen} onOpenChange={onClose}>
       <DialogPanel
         isDisabled={isCreating}
+        isPending={isCreating}
         onSubmit={(event) => {
           event.preventDefault();
           onCreate(new FormData(event.currentTarget));
@@ -281,6 +282,7 @@ function DeleteApiKeyDialog({
       <DialogPanel
         variant="destructive"
         isDisabled={isDeleting}
+        isPending={isDeleting}
         onSubmit={(event) => {
           event.preventDefault();
           onConfirm();

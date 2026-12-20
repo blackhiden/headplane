@@ -1,4 +1,4 @@
-import { Form } from "react-router";
+import { Form, useNavigation } from "react-router";
 
 import Button from "~/components/button";
 import Code from "~/components/code";
@@ -14,6 +14,15 @@ interface Props {
 }
 
 export default function ManageRecords({ records, isDisabled }: Props) {
+  const navigation = useNavigation();
+  const pendingRecord =
+    navigation.state === "submitting" && navigation.formData
+      ? {
+          name: navigation.formData.get("record_name"),
+          type: navigation.formData.get("record_type"),
+        }
+      : null;
+
   return (
     <div className="flex w-full flex-col sm:w-2/3">
       <h1 className="mb-4 text-2xl font-medium">DNS Records</h1>
@@ -56,6 +65,9 @@ export default function ManageRecords({ records, isDisabled }: Props) {
                   <Button
                     className={cn("px-2 py-1 rounded-md", "text-bad")}
                     disabled={isDisabled}
+                    pending={
+                      pendingRecord?.name === record.name && pendingRecord?.type === record.type
+                    }
                     type="submit"
                   >
                     Remove

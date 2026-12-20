@@ -108,6 +108,7 @@ export default function BulkActions({ selectedUsers, onClear, writable }: BulkAc
       >
         <DialogPanel
           isDisabled={pending || anyHasMachines}
+          isPending={pending}
           onSubmit={(event) => {
             event.preventDefault();
             submit("batch_delete");
@@ -140,6 +141,7 @@ export default function BulkActions({ selectedUsers, onClear, writable }: BulkAc
       >
         <DialogPanel
           isDisabled={pending}
+          isPending={pending}
           onSubmit={(event) => {
             event.preventDefault();
             submit("batch_disable");
@@ -166,6 +168,7 @@ export default function BulkActions({ selectedUsers, onClear, writable }: BulkAc
       >
         <DialogPanel
           isDisabled={pending}
+          isPending={pending}
           onSubmit={(event) => {
             event.preventDefault();
             submit("batch_enable");

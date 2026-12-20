@@ -53,4 +53,12 @@ describe("Button", () => {
     const btn = screen.getByRole("button", { name: "Styled" });
     expect(btn.className).toContain("custom-class");
   });
+
+  test("pending button shows a spinner and is disabled", () => {
+    render(<Button pending>Save</Button>);
+    const btn = screen.getByRole("button", { name: "Save" });
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute("aria-busy", "true");
+    expect(btn.querySelector("svg")).toHaveClass("animate-spin");
+  });
 });

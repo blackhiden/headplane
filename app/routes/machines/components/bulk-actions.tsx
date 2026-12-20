@@ -100,10 +100,20 @@ export default function BulkActions({
       <Dialog
         isOpen={modal === "expire"}
         onOpenChange={(open) => {
-          if (!open) setModal(null);
+          if (!open && submittingRef.current) return;
+          setModal(open ? "expire" : null);
         }}
       >
-        <DialogPanel variant="destructive">
+        <DialogPanel
+          variant="destructive"
+          isDisabled={fetcher.state !== "idle"}
+          isPending={fetcher.state !== "idle"}
+          onSubmit={(event) => {
+            event.preventDefault();
+            submittingRef.current = true;
+            fetcher.submit(new FormData(event.currentTarget), { method: "POST" });
+          }}
+        >
           <Title>
             Expire {count} {count === 1 ? "machine" : "machines"}
           </Title>
@@ -119,10 +129,20 @@ export default function BulkActions({
       <Dialog
         isOpen={modal === "delete"}
         onOpenChange={(open) => {
-          if (!open) setModal(null);
+          if (!open && submittingRef.current) return;
+          setModal(open ? "delete" : null);
         }}
       >
-        <DialogPanel variant="destructive">
+        <DialogPanel
+          variant="destructive"
+          isDisabled={fetcher.state !== "idle"}
+          isPending={fetcher.state !== "idle"}
+          onSubmit={(event) => {
+            event.preventDefault();
+            submittingRef.current = true;
+            fetcher.submit(new FormData(event.currentTarget), { method: "POST" });
+          }}
+        >
           <Title>
             Remove {count} {count === 1 ? "machine" : "machines"}
           </Title>
@@ -145,6 +165,7 @@ export default function BulkActions({
       >
         <DialogPanel
           isDisabled={fetcher.state !== "idle"}
+          isPending={fetcher.state !== "idle"}
           onSubmit={(event) => {
             event.preventDefault();
             submittingRef.current = true;
