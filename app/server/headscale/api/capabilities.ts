@@ -63,6 +63,12 @@ export interface Capabilities {
    * hasn't marked verified. Introduced in 0.28.0.
    */
   readonly signInCanRequireVerifiedEmail: boolean;
+
+  /**
+   * The server exposes `GET /api/v1/auth/pending` to list interactive
+   * node registrations waiting for an administrator. Fork-only.
+   */
+  readonly pendingRegistrationsSupported: boolean;
 }
 
 export function capabilitiesFor(version: ServerVersion): Capabilities {
@@ -74,5 +80,6 @@ export function capabilitiesFor(version: ServerVersion): Capabilities {
     keyExpiryCanBeDisabled: gte(version, "0.29.0"),
     policySupportsGrants: gte(version, "0.29.0"),
     signInCanRequireVerifiedEmail: gte(version, "0.28.0"),
+    pendingRegistrationsSupported: version.unknown || version.raw.includes("-arsydoni4326-alt"),
   };
 }

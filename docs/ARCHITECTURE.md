@@ -129,6 +129,19 @@ subdirectories. Feature changes must update the relevant pages here.
    registration API. Headscale rejects missing, expired, or already-consumed
    registration IDs.
 
+### Pending registration approval
+
+1. The app layout loader reads the `pendingRegistrations` live-store resource
+   for principals with `write_machines` when the server supports
+   `GET /api/v1/auth/pending`.
+2. The live store polls the endpoint every 2 seconds; changes flow over the
+   existing `/events/live` SSE stream and revalidate the layout loader.
+3. The `PendingRegistrations` popup shows the request details and submits
+   `intent=accept` or `intent=reject` to `/api/registrations`.
+4. The action calls `POST /api/v1/auth/register` or
+   `POST /api/v1/auth/reject`, refreshes the live store, and records an audit
+   entry.
+
 ### Persistence
 
 - Headplane-specific data (users, sessions, agent metadata, caches) lives

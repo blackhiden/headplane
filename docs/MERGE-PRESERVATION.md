@@ -433,6 +433,72 @@ user-facing documentation.
 
 <!-- HEADPLANE-FORK-FEATURE:END custom-groups-notes -->
 
+<!-- HEADPLANE-FORK-FEATURE:START pending-registrations -->
+
+### 12. Pending Registration Approval (`app/routes/api/registrations.ts`)
+
+**Status:** Critical fork feature — DO NOT REMOVE
+
+When a device starts an interactive Headscale registration, Headscale keeps the
+request in its auth cache until an administrator accepts or rejects it. This
+feature surfaces those pending requests in Headplane as a real-time popup so an
+administrator can assign an owner and accept or reject the device without
+copying the registration key.
+
+- **Location & Key Files:**
+  - `app/routes/api/registrations.ts` — resource route `/api/registrations`.
+    Requires `write_machines`. Handles `intent=accept` (calls
+    `POST /api/v1/auth/register` with the chosen user and auth ID) and
+    `intent=reject` (calls `POST /api/v1/auth/reject`). Refreshes the
+    `pendingRegistrations` and `nodes` live-store resources and records an audit
+    entry (`machine.register` or `machine.reject`).
+  - `app/layout/pending-registrations.tsx` — modal popup rendered by the app
+    layout. Shows hostname, OS, requested tags, machine key, node key, and
+    expiry; lets the admin pick a Headscale user and accept or reject. A
+    "Later" button dismisses the current request for the session.
+  - `app/layout/app.tsx` — loader loads pending registrations and users for
+    principals with `write_machines` when the server supports the endpoint, and
+    renders the popup.
+  - `app/types/PendingRegistration.ts` — `PendingRegistration` type, exported
+    from `app/types/index.ts`.
+  - `app/server/headscale/api/resources/auth.ts` — `AuthApi.listPending()`,
+    `register()`, and `reject()`. `listPending()` treats a 404 as an empty list
+    so upstream Headscale degrades gracefully.
+  - `app/server/headscale/api/capabilities.ts` —
+    `pendingRegistrationsSupported` is true for fork builds and unknown
+    versions.
+  - `app/server/headscale/live-store.ts` — `pendingRegistrationsResource`
+    polls `GET /api/v1/auth/pending` every 2 seconds; changes flow over the
+    existing `/events/live` SSE stream.
+  - `app/server/context.ts` — registers `pendingRegistrationsResource` in the
+    live store.
+  - `app/server/audit/index.ts` — adds the `machine.reject` audit action.
+  - `app/routes.ts` — registers `/api/registrations`.
+  - `tests/unit/headscale/auth-api.test.ts` — unit tests for the auth API
+    paths, 404 fallback, and capability.
+  - `tests/integration/headplane/machines.test.ts` — integration tests for
+    accepting and rejecting a waiting machine.
+- **Headscale dependency:** `GET /api/v1/auth/pending` (admin API key or
+  `devices:core` OAuth scope) and the existing `POST /api/v1/auth/register` and
+  `POST /api/v1/auth/reject` endpoints. The pending endpoint returns the raw
+  auth ID because the authenticated administrator needs it to answer the
+  request; it is never logged.
+- **Protection:** The popup is rendered from the app layout, so it appears on
+  every page for administrators. The action route enforces `write_machines`
+  server-side. The capability flag and 404 fallback keep upstream Headscale
+  working.
+- **CI Check:** `pnpm run check:fork` verifies the files, the
+  `pendingRegistrationsResource` wiring, the `Incoming authentication` popup
+  text, and the `v1/auth/pending` API path.
+- **Restoration:** If removed, restore the files above from the last known good
+  commit and re-apply the `app/layout/app.tsx`, `app/server/context.ts`,
+  `app/server/audit/index.ts`, and `app/routes.ts` wiring.
+
+See `docs/SPECIFICATION.md` (FR-2.9) and `docs/ARCHITECTURE.md` for
+user-facing documentation.
+
+<!-- HEADPLANE-FORK-FEATURE:END pending-registrations -->
+
 ## Merge Preservation Strategy
 
 ### Before Merging

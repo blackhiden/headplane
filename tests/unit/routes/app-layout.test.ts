@@ -38,7 +38,12 @@ describe("app layout loader", () => {
             principal,
           });
         }
-        if (key === headscaleContext) return { health: vi.fn().mockResolvedValue(false) };
+        if (key === headscaleContext) {
+          return {
+            capabilities: { pendingRegistrationsSupported: false },
+            health: vi.fn().mockResolvedValue(false),
+          };
+        }
         if (key === headscaleConfigContext) return { readable: vi.fn().mockReturnValue(true) };
         if (key === headscaleLiveStoreContext) return {};
         return undefined;

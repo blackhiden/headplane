@@ -12,15 +12,17 @@ import {
   requestApiContext,
 } from "~/server/context";
 import { isDataUnauthorizedError } from "~/server/headscale/api/error-client";
-import { usersResource } from "~/server/headscale/live-store";
+import { pendingRegistrationsResource, usersResource } from "~/server/headscale/live-store";
 import { isUserPrincipal } from "~/server/web/auth";
 import { Capabilities } from "~/server/web/roles";
+import type { PendingRegistration, User } from "~/types";
 import log from "~/utils/log";
 
 import type { Route } from "./+types/app";
 import ErrorPage from "./error-page";
 import Footer from "./footer";
 import Header from "./header";
+import PendingRegistrations from "./pending-registrations";
 import Scrollbar from "./scrollbar";
 
 export const shouldRevalidate: ShouldRevalidateFunction = ({
@@ -104,6 +106,23 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       }
     }
 
+    const writeMachines = auth.can(principal, Capabilities.write_machines);
+    let pendingRegistrations: PendingRegistration[] = [];
+    let users: User[] = [];
+
+    if (writeMachines && headscale.capabilities.pendingRegistrationsSupported) {
+      try {
+        const [pendingSnap, usersSnap] = await Promise.all([
+          headscaleLiveStore.get(pendingRegistrationsResource, api),
+          headscaleLiveStore.get(usersResource, api),
+        ]);
+        pendingRegistrations = pendingSnap.data;
+        users = usersSnap.data;
+      } catch {
+        // Headscale may be down; the popup stays hidden until it is back.
+      }
+    }
+
     return {
       access: {
         admin: auth.can(principal, Capabilities.configure_iam),
@@ -114,12 +133,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         settings: auth.can(principal, Capabilities.read_feature),
         ui: auth.can(principal, Capabilities.ui_access),
         users: auth.can(principal, Capabilities.read_users),
+        writeMachines,
       },
       baseUrl: config.headscale.public_url ?? config.headscale.url,
       configAvailable: headscaleConfig.readable(),
       isDebug: config.debug,
       isHealthy,
+      pendingRegistrations,
       user,
+      users,
     };
   } catch {
     return redirect("/login", {
@@ -153,6 +175,10 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
       </main>
       <Footer isDebug={loaderData.isDebug} baseUrl={loaderData.baseUrl} />
       <Scrollbar />
+      <PendingRegistrations
+        registrations={loaderData.pendingRegistrations}
+        users={loaderData.users}
+      />
     </>
   );
 }

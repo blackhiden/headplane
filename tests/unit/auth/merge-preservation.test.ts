@@ -27,6 +27,9 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
       "app/components/metadata-display.tsx",
       "app/components/textarea.tsx",
       "app/routes/users/dialogs/edit-user.tsx",
+      "app/routes/api/registrations.ts",
+      "app/layout/pending-registrations.tsx",
+      "app/types/PendingRegistration.ts",
       "drizzle/20261218000000_add_resource_annotations/migration.sql",
       "drizzle/20261220000000_add_user_profile_annotations/migration.sql",
       "CODE_GRAPH.md",
@@ -74,6 +77,16 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
           "edit-user.tsx",
           "display_name",
           "20261220000000_add_user_profile_annotations",
+        ],
+      },
+      {
+        id: "pending-registrations",
+        tokens: [
+          "app/routes/api/registrations.ts",
+          "app/layout/pending-registrations.tsx",
+          "pendingRegistrationsResource",
+          "Incoming authentication",
+          "v1/auth/pending",
         ],
       },
     ];
@@ -144,5 +157,22 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
     const authContent = readFileSync(authPath, "utf-8");
     expect(authContent).toContain("createPasswordSession");
     expect(authContent).toContain("invalidatePasswordSessions");
+  });
+
+  it("preserves pending registration approval wiring", () => {
+    const actionPath = resolve(rootDir, "app/routes/api/registrations.ts");
+    const actionContent = readFileSync(actionPath, "utf-8");
+    expect(actionContent).toContain("pendingRegistrationsResource");
+    expect(actionContent).toContain("api.auth.register");
+    expect(actionContent).toContain("api.auth.reject");
+
+    const liveStorePath = resolve(rootDir, "app/server/headscale/live-store.ts");
+    expect(readFileSync(liveStorePath, "utf-8")).toContain("pendingRegistrationsResource");
+
+    const authApiPath = resolve(rootDir, "app/server/headscale/api/resources/auth.ts");
+    expect(readFileSync(authApiPath, "utf-8")).toContain("v1/auth/pending");
+
+    const capabilitiesPath = resolve(rootDir, "app/server/headscale/api/capabilities.ts");
+    expect(readFileSync(capabilitiesPath, "utf-8")).toContain("pendingRegistrationsSupported");
   });
 });

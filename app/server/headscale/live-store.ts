@@ -46,6 +46,11 @@ export const usersResource = defineResource("users", {
   fetch: (api) => api.users.list(),
 });
 
+export const pendingRegistrationsResource = defineResource("pendingRegistrations", {
+  pollInterval: 2_000,
+  fetch: (api) => api.auth.listPending(),
+});
+
 interface Snapshot<T> {
   data: T;
   version: string;

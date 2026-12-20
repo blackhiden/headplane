@@ -63,6 +63,11 @@ functionality of the official Tailscale admin console.
   before the machine's given name and can be filtered and sorted by custom
   group, and every other column can be sorted.
 
+- **FR-2.9**: Interactive node registrations waiting for an administrator are
+  surfaced as a real-time popup for users with `write_machines`. The popup
+  shows the pending request details, lets the administrator choose a Headscale
+  user, and accepts or rejects the request. Decisions are audited.
+
 ### FR-3: Users
 
 - **FR-3.1**: Users can be created, edited, and deleted. Editing a Headscale
