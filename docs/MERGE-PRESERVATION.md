@@ -468,7 +468,7 @@ copying the registration key.
     `pendingRegistrationsSupported` is true for fork builds and unknown
     versions.
   - `app/server/headscale/live-store.ts` — `pendingRegistrationsResource`
-    polls `GET /api/v1/auth/pending` every 2 seconds; changes flow over the
+    polls `GET /api/v1/auth/pending` every second; changes flow over the
     existing `/events/live` SSE stream.
   - `app/server/context.ts` — registers `pendingRegistrationsResource` in the
     live store.

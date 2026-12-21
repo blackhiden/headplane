@@ -36,6 +36,8 @@ export function LiveDataProvider({ children }: LiveDataProps) {
 
   const versionsRef = useRef<Versions>({});
   const isTabDirtyRef = useRef(false);
+  const needsRevalidateRef = useRef(false);
+  const hasConnectedRef = useRef(false);
 
   const eventSourceRef = useRef<EventSource | null>(null);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -43,9 +45,22 @@ export function LiveDataProvider({ children }: LiveDataProps) {
 
   const revalidateIfIdle = useCallback(() => {
     if (revalidatorRef.current.state === "idle") {
+      needsRevalidateRef.current = false;
       revalidatorRef.current.revalidate();
+    } else {
+      // A change arrived mid-revalidation. Remember it so the update is not
+      // lost when the in-flight revalidation finishes.
+      needsRevalidateRef.current = true;
     }
   }, []);
+
+  // Run a revalidation that was deferred because another one was in flight.
+  useEffect(() => {
+    if (revalidator.state === "idle" && needsRevalidateRef.current) {
+      needsRevalidateRef.current = false;
+      revalidatorRef.current.revalidate();
+    }
+  }, [revalidator.state]);
 
   // SSE connection
   useEffect(() => {
@@ -65,7 +80,17 @@ export function LiveDataProvider({ children }: LiveDataProps) {
       sse.addEventListener("hello", (e) => {
         backoffRef.current = 1000;
         try {
-          versionsRef.current = JSON.parse(e.data) as Versions;
+          const next = JSON.parse(e.data) as Versions;
+          const previous = versionsRef.current;
+          // On reconnect, catch up on changes that happened while the stream
+          // was closed (for example while a dialog paused live data).
+          const changed =
+            hasConnectedRef.current && Object.keys(next).some((key) => previous[key] !== next[key]);
+          versionsRef.current = next;
+          hasConnectedRef.current = true;
+          if (changed) {
+            revalidateIfIdle();
+          }
         } catch {}
       });
 

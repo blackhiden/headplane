@@ -134,7 +134,7 @@ subdirectories. Feature changes must update the relevant pages here.
 1. The app layout loader reads the `pendingRegistrations` live-store resource
    for principals with `write_machines` when the server supports
    `GET /api/v1/auth/pending`.
-2. The live store polls the endpoint every 2 seconds; changes flow over the
+2. The live store polls the endpoint every second; changes flow over the
    existing `/events/live` SSE stream and revalidate the layout loader.
 3. The `PendingRegistrations` popup shows the request details and submits
    `intent=accept` or `intent=reject` to `/api/registrations`.

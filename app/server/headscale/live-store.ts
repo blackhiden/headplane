@@ -47,7 +47,7 @@ export const usersResource = defineResource("users", {
 });
 
 export const pendingRegistrationsResource = defineResource("pendingRegistrations", {
-  pollInterval: 2_000,
+  pollInterval: 1_000,
   fetch: (api) => api.auth.listPending(),
 });
 
