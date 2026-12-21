@@ -35,23 +35,25 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       const encoder = new TextEncoder();
       const send = (event: string, data: unknown) => {
         if (closed) return;
+        const payload = JSON.stringify(data);
+        log.info("sse", "Sending SSE event %s: %s", event, payload);
         try {
-          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${payload}\n\n`));
         } catch {
           closed = true;
         }
       };
 
       const versions = headscaleLiveStore.getVersions();
-      log.debug("sse", "Client connected, sending hello with versions: %o", versions);
+      log.info("sse", "Client connected, sending hello with versions: %o", versions);
       send("hello", versions);
 
       const unsubscribe = headscaleLiveStore.subscribe((resource, version) => {
-        log.debug("sse", "Sending change event: %s v%s", resource, version);
         send("changed", { resource, version });
       });
 
       const heartbeat = setInterval(() => {
+        log.info("sse", "Sending SSE heartbeat");
         try {
           controller.enqueue(encoder.encode(": heartbeat\n\n"));
         } catch {
@@ -60,7 +62,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       }, 30_000);
 
       request.signal.addEventListener("abort", () => {
-        log.debug("sse", "Client disconnected");
+        log.info("sse", "Client disconnected");
         closed = true;
         unsubscribe();
         clearInterval(heartbeat);
