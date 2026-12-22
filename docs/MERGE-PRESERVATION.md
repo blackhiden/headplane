@@ -465,34 +465,49 @@ copying the registration key.
     `register()`, and `reject()`. `listPending()` treats a 404 as an empty list
     so upstream Headscale degrades gracefully.
   - `app/server/headscale/api/capabilities.ts` —
-    `pendingRegistrationsSupported` is true for fork builds and unknown
+    `pendingRegistrationsSupported` is true for fork builds (`1.x`) and unknown
     versions.
   - `app/server/headscale/live-store.ts` — `pendingRegistrationsResource`
-    polls `GET /api/v1/auth/pending` every 2 seconds; changes flow over the
+    polls `GET /api/v1/auth/pending` every second; changes flow over the
     existing `/events/live` SSE stream.
+  - `app/routes/util/live.ts` — the SSE endpoint logs every event it sends
+    (`Sending SSE event` for `hello` and `changed`, plus heartbeat) and
+    connect/disconnect at `info`.
+  - `app/utils/live-data.tsx` — keeps deferred revalidation
+    (`needsRevalidateRef`) so a `changed` event that arrives while a
+    revalidation is in flight is not lost, and revalidates on reconnect when
+    the `hello` versions differ (`hasConnectedRef`).
   - `app/server/context.ts` — registers `pendingRegistrationsResource` in the
     live store.
   - `app/server/audit/index.ts` — adds the `machine.reject` audit action.
   - `app/routes.ts` — registers `/api/registrations`.
   - `tests/unit/headscale/auth-api.test.ts` — unit tests for the auth API
     paths, 404 fallback, and capability.
+  - `tests/unit/routes/live.test.ts`, `tests/unit/routes/live-loader.test.ts`
+    — SSE endpoint session checks.
   - `tests/integration/headplane/machines.test.ts` — integration tests for
     accepting and rejecting a waiting machine.
 - **Headscale dependency:** `GET /api/v1/auth/pending` (admin API key or
   `devices:core` OAuth scope) and the existing `POST /api/v1/auth/register` and
   `POST /api/v1/auth/reject` endpoints. The pending endpoint returns the raw
   auth ID because the authenticated administrator needs it to answer the
-  request; it is never logged.
+  request; it is never logged. Headscale logs every pending response
+  (`serving pending registrations` with count and hostnames) and includes the
+  hostname in `starting node registration`. `TestAPIV1AuthPendingFullRouter`
+  covers the endpoint through the full HTTP router.
 - **Protection:** The popup is rendered from the app layout, so it appears on
   every page for administrators. The action route enforces `write_machines`
   server-side. The capability flag and 404 fallback keep upstream Headscale
-  working.
+  working. Deferred revalidation and reconnect catch-up keep the popup
+  reliable when other resources revalidate or a dialog pauses live data.
 - **CI Check:** `pnpm run check:fork` verifies the files, the
   `pendingRegistrationsResource` wiring, the `Incoming authentication` popup
-  text, and the `v1/auth/pending` API path.
+  text, the `v1/auth/pending` API path, the SSE send log, and the
+  deferred/reconnect revalidation.
 - **Restoration:** If removed, restore the files above from the last known good
   commit and re-apply the `app/layout/app.tsx`, `app/server/context.ts`,
-  `app/server/audit/index.ts`, and `app/routes.ts` wiring.
+  `app/server/audit/index.ts`, `app/routes.ts`, `app/routes/util/live.ts`, and
+  `app/utils/live-data.tsx` wiring.
 
 See `docs/SPECIFICATION.md` (FR-2.9) and `docs/ARCHITECTURE.md` for
 user-facing documentation.
