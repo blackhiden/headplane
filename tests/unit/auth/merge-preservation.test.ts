@@ -87,6 +87,10 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
           "pendingRegistrationsResource",
           "Incoming authentication",
           "v1/auth/pending",
+          "app/routes/util/live.ts",
+          "app/utils/live-data.tsx",
+          "Sending SSE event",
+          "needsRevalidateRef",
         ],
       },
     ];
@@ -174,5 +178,13 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
 
     const capabilitiesPath = resolve(rootDir, "app/server/headscale/api/capabilities.ts");
     expect(readFileSync(capabilitiesPath, "utf-8")).toContain("pendingRegistrationsSupported");
+
+    const liveRoutePath = resolve(rootDir, "app/routes/util/live.ts");
+    expect(readFileSync(liveRoutePath, "utf-8")).toContain("Sending SSE event");
+
+    const liveDataPath = resolve(rootDir, "app/utils/live-data.tsx");
+    const liveDataContent = readFileSync(liveDataPath, "utf-8");
+    expect(liveDataContent).toContain("needsRevalidateRef");
+    expect(liveDataContent).toContain("hasConnectedRef");
   });
 });

@@ -213,6 +213,20 @@ else
   fail "Capabilities are missing pendingRegistrationsSupported ($CAPABILITIES)"
 fi
 
+LIVE_ROUTE="app/routes/util/live.ts"
+if grep -q "Sending SSE event" "$LIVE_ROUTE"; then
+  pass "SSE endpoint logs every event ($LIVE_ROUTE)"
+else
+  fail "SSE endpoint is missing event logging ($LIVE_ROUTE)"
+fi
+
+LIVE_DATA="app/utils/live-data.tsx"
+if grep -q "needsRevalidateRef" "$LIVE_DATA" && grep -q "hasConnectedRef" "$LIVE_DATA"; then
+  pass "Live data defers revalidation and catches up on reconnect ($LIVE_DATA)"
+else
+  fail "Live data is missing deferred revalidation or reconnect catch-up ($LIVE_DATA)"
+fi
+
 # 4. Check Build Defines (vite.config.ts)
 VITE_CONFIG="vite.config.ts"
 if grep -q "__COMMIT_HASH__" "$VITE_CONFIG" && grep -q "__BUILD_TIME__" "$VITE_CONFIG"; then
@@ -253,7 +267,7 @@ if [ -f "$PRESERVATION_DOC" ]; then
       "agent|Fault tolerance and retry logic"
       "build-defines|__COMMIT_HASH__;__BUILD_TIME__"
       "custom-groups-notes|resource_annotations;resolveMachineAnnotation;update_metadata;edit-user.tsx;display_name;20261220000000_add_user_profile_annotations"
-      "pending-registrations|app/routes/api/registrations.ts;app/layout/pending-registrations.tsx;pendingRegistrationsResource;Incoming authentication;v1/auth/pending"
+      "pending-registrations|app/routes/api/registrations.ts;app/layout/pending-registrations.tsx;pendingRegistrationsResource;Incoming authentication;v1/auth/pending;app/routes/util/live.ts;app/utils/live-data.tsx;Sending SSE event;needsRevalidateRef"
     )
 
     for entry in "${feature_entries[@]}"; do
@@ -261,20 +275,24 @@ if [ -f "$PRESERVATION_DOC" ]; then
       feature_tokens="${entry#*|}"
       start_marker="HEADPLANE-FORK-FEATURE:START $feature_id"
       end_marker="HEADPLANE-FORK-FEATURE:END $feature_id"
-      start_count=$(printf '%s\n' "$protected_doc" | grep -Fc -- "$start_marker" || true)
-      end_count=$(printf '%s\n' "$protected_doc" | grep -Fc -- "$end_marker" || true)
-      start_line=$(printf '%s\n' "$protected_doc" | awk -v marker="$start_marker" 'index($0, marker) { print NR; exit }')
-      end_line=$(printf '%s\n' "$protected_doc" | awk -v marker="$end_marker" 'index($0, marker) { print NR; exit }')
-      feature_block=$(printf '%s\n' "$protected_doc" | awk -v start="$start_marker" -v end="$end_marker" '
+      start_count=$(grep -Fc -- "$start_marker" <<< "$protected_doc" || true)
+      end_count=$(grep -Fc -- "$end_marker" <<< "$protected_doc" || true)
+      start_line=$(awk -v marker="$start_marker" '
+        !found && index($0, marker) { print NR; found = 1 }
+      ' <<< "$protected_doc")
+      end_line=$(awk -v marker="$end_marker" '
+        !found && index($0, marker) { print NR; found = 1 }
+      ' <<< "$protected_doc")
+      feature_block=$(awk -v start="$start_marker" -v end="$end_marker" '
         index($0, start) { inside = 1; next }
         index($0, end) { inside = 0 }
         inside { print }
-      ')
+      ' <<< "$protected_doc")
 
       tokens_ok=1
       IFS=';' read -ra required_tokens <<< "$feature_tokens"
       for token in "${required_tokens[@]}"; do
-        if ! printf '%s\n' "$feature_block" | grep -Fq -- "$token"; then
+        if [[ "$feature_block" != *"$token"* ]]; then
           tokens_ok=0
         fi
       done
@@ -286,13 +304,13 @@ if [ -f "$PRESERVATION_DOC" ]; then
       fi
     done
 
-    feature_heading_count=$(printf '%s\n' "$protected_doc" | awk '
+    feature_heading_count=$(awk '
       /^## Protected Features and Components/ { in_section = 1; next }
       /^## / { in_section = 0 }
       in_section && /^### / { count++ }
       END { print count + 0 }
-    ')
-    feature_marker_count=$(printf '%s\n' "$protected_doc" | grep -Fc "HEADPLANE-FORK-FEATURE:START " || true)
+    ' <<< "$protected_doc")
+    feature_marker_count=$(grep -Fc "HEADPLANE-FORK-FEATURE:START " <<< "$protected_doc" || true)
     if [ "$feature_heading_count" -eq "$feature_marker_count" ]; then
       pass "Every protected feature heading has a marker block"
     else
