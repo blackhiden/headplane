@@ -1,6 +1,7 @@
-import type { Machine } from "~/types";
+import type { Machine, PendingRoute } from "~/types";
 
 import type { Capabilities } from "../capabilities";
+import { isDataWithApiError } from "../error-client";
 import type { Transport } from "../transport";
 
 interface RawMachine extends Omit<Machine, "tags"> {
@@ -19,6 +20,11 @@ export interface NodeApi {
   delete(id: string): Promise<void>;
   register(user: string, key: string): Promise<Machine>;
   approveRoutes(id: string, routes: string[]): Promise<void>;
+  /**
+   * List routes announced by nodes that are not yet approved.
+   * Returns an empty list on Headscale versions without the endpoint.
+   */
+  listPendingRoutes(): Promise<PendingRoute[]>;
   expire(id: string): Promise<void>;
   rename(id: string, newName: string): Promise<void>;
   setTags(id: string, tags: string[]): Promise<void>;
@@ -91,6 +97,21 @@ export function makeNodeApi(
         apiKey,
         body: { routes },
       });
+    },
+    listPendingRoutes: async () => {
+      try {
+        const { routes } = await transport.request<{ routes: PendingRoute[] }>({
+          method: "GET",
+          path: "v1/node/routes/pending",
+          apiKey,
+        });
+        return routes;
+      } catch (error) {
+        if (isDataWithApiError(error) && error.data.statusCode === 404) {
+          return [];
+        }
+        throw error;
+      }
     },
     expire: async (id) => {
       await transport.request({ method: "POST", path: `v1/node/${id}/expire`, apiKey });

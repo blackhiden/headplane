@@ -514,6 +514,86 @@ user-facing documentation.
 
 <!-- HEADPLANE-FORK-FEATURE:END pending-registrations -->
 
+<!-- HEADPLANE-FORK-FEATURE:START pending-routes -->
+
+### 13. Pending Route Approval (`app/routes/api/routes.ts`)
+
+**Status:** Critical fork feature — DO NOT REMOVE
+
+When a node advertises a subnet route or exit node, Headscale keeps the route
+unapproved until an administrator accepts it. This feature surfaces those
+pending route advertisements in Headplane as a real-time popup so an
+administrator can review the route, its machine, and its owner, then accept or
+reject it.
+
+- **Location & Key Files:**
+  - `app/routes/api/routes.ts` — resource route `/api/routes`. Requires
+    `write_machines`. Handles `intent=accept` (appends the route to the node's
+    approved routes and calls `POST /api/v1/node/{id}/approve_routes`) and
+    `intent=reject` (records the route in `rejected_routes`). Refreshes the
+    `pendingRoutes` and `nodes` live-store resources and records an audit entry
+    (`machine.routes` or `machine.route_reject`).
+  - `app/layout/pending-routes.tsx` — modal popup rendered by the app layout.
+    Shows the route, whether it is an exit node or subnet route, the machine
+    name/hostname, the owner, and the node ID; lets the admin accept or reject.
+    A "Later" button dismisses the current route for the session.
+  - `app/layout/pending-registrations.tsx` — registration popup, refactored to
+    take `onDismiss` so the layout can show one popup at a time.
+  - `app/layout/app.tsx` — loader loads pending routes and the rejected-route
+    set for principals with `write_machines` when the server supports the
+    endpoint, filters rejected routes, and renders the registration popup or
+    the route popup.
+  - `app/types/PendingRoute.ts` — `PendingRoute` type, exported from
+    `app/types/index.ts`.
+  - `app/server/headscale/api/resources/nodes.ts` — `NodeApi.listPendingRoutes()`
+    with a 404 fallback to an empty list.
+  - `app/server/headscale/api/capabilities.ts` — `pendingRoutesSupported` is
+    true for fork builds (`1.x`) and unknown versions.
+  - `app/server/headscale/live-store.ts` — `pendingRoutesResource` polls
+    `GET /api/v1/node/routes/pending` every second; changes flow over the
+    existing `/events/live` SSE stream.
+  - `app/server/rejected-routes.ts` — `createRejectedRouteService` and
+    `routeKey()` over the `rejected_routes` table.
+  - `app/server/db/schema.ts` — `rejected_routes` table.
+  - `drizzle/20261221000000_add_rejected_routes/migration.sql` — creates the
+    table.
+  - `app/server/context.ts` — exposes `rejectedRoutesContext` and registers
+    `pendingRoutesResource` in the live store.
+  - `app/server/audit/index.ts` — adds the `machine.route_reject` audit action.
+  - `app/routes.ts` — registers `/api/routes`.
+  - `app/routes/audit/overview.tsx` — adds `machine.reject` and
+    `machine.route_reject` filter options.
+  - `app/utils/live-data.tsx` — reference-counted pause/resume so multiple
+    dialogs do not cancel each other's pause.
+  - `app/components/dialog.tsx` — pauses live data on open and resumes on
+    cleanup.
+  - `tests/unit/headscale/routes-api.test.ts` — unit tests for the pending
+    routes API path, 404 fallback, and capability.
+  - `tests/integration/headplane/machines.test.ts` — integration tests for
+    accepting and rejecting a pending route.
+- **Headscale dependency:** `GET /api/v1/node/routes/pending` (admin API key or
+  `devices:core` OAuth scope) and the existing
+  `POST /api/v1/node/{id}/approve_routes` endpoint. Headscale logs every pending
+  response (`serving pending routes` with count and routes).
+- **Protection:** The popup is rendered from the app layout, so it appears on
+  every page for administrators. The action route enforces `write_machines`
+  server-side. The capability flag and 404 fallback keep upstream Headscale
+  working. Rejected routes persist in `rejected_routes` so they are not offered
+  again; approving a route clears its rejection.
+- **CI Check:** `pnpm run check:fork` verifies the files, the
+  `pendingRoutesResource` wiring, the `Incoming route advertisement` popup text,
+  the `v1/node/routes/pending` API path, the `rejected_routes` table, and the
+  `machine.route_reject` audit action.
+- **Restoration:** If removed, restore the files above from the last known good
+  commit and re-apply the `app/layout/app.tsx`, `app/server/context.ts`,
+  `app/server/audit/index.ts`, `app/routes.ts`, `app/routes/audit/overview.tsx`,
+  `app/utils/live-data.tsx`, and `app/components/dialog.tsx` wiring.
+
+See `docs/SPECIFICATION.md` (FR-2.10) and `docs/ARCHITECTURE.md` for
+user-facing documentation.
+
+<!-- HEADPLANE-FORK-FEATURE:END pending-routes -->
+
 ## Merge Preservation Strategy
 
 ### Before Merging

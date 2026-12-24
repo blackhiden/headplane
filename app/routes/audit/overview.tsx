@@ -19,11 +19,13 @@ const PAGE_SIZE = 50;
 
 const ACTION_OPTIONS: { value: string; label: string }[] = [
   { value: "machine.register", label: "Machine registered" },
+  { value: "machine.reject", label: "Machine registration rejected" },
   { value: "machine.rename", label: "Machine renamed" },
   { value: "machine.expire", label: "Machine expired" },
   { value: "machine.delete", label: "Machine removed" },
   { value: "machine.tags", label: "Machine tags updated" },
   { value: "machine.routes", label: "Machine routes updated" },
+  { value: "machine.route_reject", label: "Machine route rejected" },
   { value: "machine.reassign", label: "Machine owner changed" },
   { value: "acl.update", label: "ACL policy updated" },
   { value: "dns.update", label: "DNS settings updated" },

@@ -21,6 +21,7 @@ import {
 } from "./headscale/live-store";
 import { type AgentManager, createAgentManager } from "./hp-agent";
 import { createOidcService, type OidcService } from "./oidc/provider";
+import { createRejectedRouteService } from "./rejected-routes";
 import { createAuthService, type Principal } from "./web/auth";
 import { createJwtAuthService, type JwtAuthService } from "./web/jwt-auth";
 
@@ -39,11 +40,13 @@ export const integrationContext = createContext<AppContext["integration"]>();
 export const localAdminContext = createContext<AppContext["localAdmin"]>();
 export const jwtAuthContext = createContext<AppContext["jwtAuth"]>();
 export const oidcContext = createContext<AppContext["oidc"]>();
+export const rejectedRoutesContext = createContext<AppContext["rejectedRoutes"]>();
 export const requestApiContext = createContext<AppContext["apiForRequest"]>();
 
 export async function createAppContext(config: HeadplaneConfig) {
   const db = await createDbClient(join(config.server.data_path, "hp_persist.db"));
   const annotations = createAnnotationService(db);
+  const rejectedRoutes = createRejectedRouteService(db);
   const audit = createAuditService(db);
   const headscale = await createHeadscale({
     url: config.headscale.url,
@@ -146,6 +149,7 @@ export async function createAppContext(config: HeadplaneConfig) {
     auth,
     localAdmin,
     oidc,
+    rejectedRoutes,
     hsLive,
     hs,
     integration,
@@ -207,6 +211,7 @@ export function createRouterContext(ctx: AppContext) {
   context.set(integrationContext, ctx.integration);
   context.set(localAdminContext, ctx.localAdmin);
   context.set(oidcContext, ctx.oidc);
+  context.set(rejectedRoutesContext, ctx.rejectedRoutes);
   context.set(requestApiContext, ctx.apiForRequest);
   return context;
 }

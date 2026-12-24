@@ -142,6 +142,19 @@ subdirectories. Feature changes must update the relevant pages here.
    `POST /api/v1/auth/reject`, refreshes the live store, and records an audit
    entry.
 
+### Pending route approval
+
+1. The app layout loader reads the `pendingRoutes` live-store resource and the
+   `rejected_routes` set for principals with `write_machines` when the server
+   supports `GET /api/v1/node/routes/pending`.
+2. The live store polls the endpoint every second; changes flow over the
+   existing `/events/live` SSE stream and revalidate the layout loader.
+3. The `PendingRoutes` popup shows the route, machine, and owner details and
+   submits `intent=accept` or `intent=reject` to `/api/routes`.
+4. The action calls `POST /api/v1/node/{id}/approve_routes` or records the
+   route in `rejected_routes`, refreshes the live store, and records an audit
+   entry.
+
 ### Persistence
 
 - Headplane-specific data (users, sessions, agent metadata, caches) lives

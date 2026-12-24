@@ -1,4 +1,5 @@
 import { CloudOff } from "lucide-react";
+import { useState } from "react";
 import { Outlet, redirect, type ShouldRevalidateFunction, useRouteLoaderData } from "react-router";
 
 import Callout from "~/components/callout";
@@ -9,13 +10,19 @@ import {
   headscaleConfigContext,
   headscaleContext,
   headscaleLiveStoreContext,
+  rejectedRoutesContext,
   requestApiContext,
 } from "~/server/context";
 import { isDataUnauthorizedError } from "~/server/headscale/api/error-client";
-import { pendingRegistrationsResource, usersResource } from "~/server/headscale/live-store";
+import {
+  pendingRegistrationsResource,
+  pendingRoutesResource,
+  usersResource,
+} from "~/server/headscale/live-store";
+import { routeKey } from "~/server/rejected-routes";
 import { isUserPrincipal } from "~/server/web/auth";
 import { Capabilities } from "~/server/web/roles";
-import type { PendingRegistration, User } from "~/types";
+import type { PendingRegistration, PendingRoute, User } from "~/types";
 import log from "~/utils/log";
 
 import type { Route } from "./+types/app";
@@ -23,6 +30,7 @@ import ErrorPage from "./error-page";
 import Footer from "./footer";
 import Header from "./header";
 import PendingRegistrations from "./pending-registrations";
+import PendingRoutes from "./pending-routes";
 import Scrollbar from "./scrollbar";
 
 export const shouldRevalidate: ShouldRevalidateFunction = ({
@@ -50,6 +58,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const headscale = context.get(headscaleContext);
   const headscaleConfig = context.get(headscaleConfigContext);
   const headscaleLiveStore = context.get(headscaleLiveStoreContext);
+  const rejectedRoutes = context.get(rejectedRoutesContext);
 
   try {
     const { principal, api } = await getRequestApi(request);
@@ -108,6 +117,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
     const writeMachines = auth.can(principal, Capabilities.write_machines);
     let pendingRegistrations: PendingRegistration[] = [];
+    let pendingRoutes: PendingRoute[] = [];
     let users: User[] = [];
 
     if (writeMachines && headscale.capabilities.pendingRegistrationsSupported) {
@@ -118,6 +128,20 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         ]);
         pendingRegistrations = pendingSnap.data;
         users = usersSnap.data;
+      } catch {
+        // Headscale may be down; the popup stays hidden until it is back.
+      }
+    }
+
+    if (writeMachines && headscale.capabilities.pendingRoutesSupported) {
+      try {
+        const [routesSnap, rejected] = await Promise.all([
+          headscaleLiveStore.get(pendingRoutesResource, api),
+          rejectedRoutes.list(),
+        ]);
+        pendingRoutes = routesSnap.data.filter(
+          (route) => !rejected.has(routeKey(route.nodeId, route.route)),
+        );
       } catch {
         // Headscale may be down; the popup stays hidden until it is back.
       }
@@ -140,6 +164,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       isDebug: config.debug,
       isHealthy,
       pendingRegistrations,
+      pendingRoutes,
       user,
       users,
     };
@@ -153,6 +178,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export default function AppLayout({ loaderData }: Route.ComponentProps) {
+  const [dismissedRegistrations, setDismissedRegistrations] = useState<Set<string>>(new Set());
+  const [dismissedRoutes, setDismissedRoutes] = useState<Set<string>>(new Set());
+
+  const visibleRegistrations = loaderData.pendingRegistrations.filter(
+    (registration) => !dismissedRegistrations.has(registration.authId),
+  );
+  const visibleRoutes = loaderData.pendingRoutes.filter(
+    (route) => !dismissedRoutes.has(routeKey(route.nodeId, route.route)),
+  );
+
   return (
     <>
       <Header
@@ -175,10 +210,18 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
       </main>
       <Footer isDebug={loaderData.isDebug} baseUrl={loaderData.baseUrl} />
       <Scrollbar />
-      <PendingRegistrations
-        registrations={loaderData.pendingRegistrations}
-        users={loaderData.users}
-      />
+      {visibleRegistrations.length > 0 ? (
+        <PendingRegistrations
+          registrations={visibleRegistrations}
+          users={loaderData.users}
+          onDismiss={(authId) => setDismissedRegistrations((prev) => new Set(prev).add(authId))}
+        />
+      ) : visibleRoutes.length > 0 ? (
+        <PendingRoutes
+          routes={visibleRoutes}
+          onDismiss={(key) => setDismissedRoutes((prev) => new Set(prev).add(key))}
+        />
+      ) : null}
     </>
   );
 }

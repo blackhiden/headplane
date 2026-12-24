@@ -21,12 +21,13 @@ function Dialog(props: DialogProps) {
   const actualOpen = open ?? isOpen;
 
   useEffect(() => {
-    if (actualOpen) {
-      pause();
-    } else {
-      resume();
+    if (!actualOpen) {
+      return;
     }
-  }, [actualOpen]);
+
+    pause();
+    return () => resume();
+  }, [actualOpen, pause, resume]);
 
   return (
     <BaseAlertDialog.Root

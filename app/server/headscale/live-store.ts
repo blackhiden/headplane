@@ -51,6 +51,11 @@ export const pendingRegistrationsResource = defineResource("pendingRegistrations
   fetch: (api) => api.auth.listPending(),
 });
 
+export const pendingRoutesResource = defineResource("pendingRoutes", {
+  pollInterval: 1_000,
+  fetch: (api) => api.nodes.listPendingRoutes(),
+});
+
 interface Snapshot<T> {
   data: T;
   version: string;

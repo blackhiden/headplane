@@ -68,6 +68,10 @@ functionality of the official Tailscale admin console.
   surfaced as a real-time popup for users with `write_machines`. The popup
   shows the pending request details, lets the administrator choose a Headscale
   user, and accepts or rejects the request. Decisions are audited.
+- **FR-2.10**: Route advertisements waiting for an administrator are surfaced
+  as a real-time popup for users with `write_machines`. The popup shows the
+  route, machine, and owner details, and accepts or rejects the route. Rejected
+  routes are remembered so they are not offered again. Decisions are audited.
 
 ### FR-3: Users
 

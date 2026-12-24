@@ -101,3 +101,18 @@ export const resourceAnnotations = sqliteTable(
 
 export type ResourceAnnotationRecord = typeof resourceAnnotations.$inferSelect;
 export type ResourceAnnotationInsert = typeof resourceAnnotations.$inferInsert;
+
+export const rejectedRoutes = sqliteTable(
+  "rejected_routes",
+  {
+    node_id: text("node_id").notNull(),
+    route: text("route").notNull(),
+    created_at: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$default(() => new Date()),
+  },
+  (table) => [primaryKey({ columns: [table.node_id, table.route] })],
+);
+
+export type RejectedRouteRecord = typeof rejectedRoutes.$inferSelect;
+export type RejectedRouteInsert = typeof rejectedRoutes.$inferInsert;

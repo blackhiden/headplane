@@ -11,7 +11,8 @@ import { useHref, useRevalidator } from "react-router";
 
 const LiveDataContext = createContext({
   paused: false,
-  setPaused: (_: boolean) => {},
+  pause: () => {},
+  resume: () => {},
 });
 
 interface LiveDataProps {
@@ -27,7 +28,10 @@ interface ChangedEvent {
 export function LiveDataProvider({ children }: LiveDataProps) {
   const revalidator = useRevalidator();
   const liveUrl = useHref("/events/live");
-  const [paused, setPaused] = useState(false);
+  const [pauseCount, setPauseCount] = useState(0);
+  const paused = pauseCount > 0;
+  const pause = useCallback(() => setPauseCount((count) => count + 1), []);
+  const resume = useCallback(() => setPauseCount((count) => Math.max(0, count - 1)), []);
 
   // This ref is a bit sus but it's needed to ensure the SSE handshake does
   // not re-establish on every revalidation. The SSE stream is always stable
@@ -163,16 +167,15 @@ export function LiveDataProvider({ children }: LiveDataProps) {
   }, [revalidateIfIdle]);
 
   return (
-    <LiveDataContext.Provider value={{ paused, setPaused }}>{children}</LiveDataContext.Provider>
+    <LiveDataContext.Provider value={{ paused, pause, resume }}>
+      {children}
+    </LiveDataContext.Provider>
   );
 }
 
 export function useLiveData() {
-  const { setPaused } = useContext(LiveDataContext);
+  const { pause, resume } = useContext(LiveDataContext);
 
   // Stable, so effects can pause on mount and resume on unmount.
-  return useMemo(
-    () => ({ pause: () => setPaused(true), resume: () => setPaused(false) }),
-    [setPaused],
-  );
+  return useMemo(() => ({ pause, resume }), [pause, resume]);
 }
