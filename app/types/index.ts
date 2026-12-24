@@ -1,6 +1,7 @@
 export * from "./Key";
 export * from "./Machine";
 export * from "./PendingRegistration";
+export * from "./PendingRoute";
 export * from "./Route";
 export * from "./User";
 export * from "./PreAuthKey";

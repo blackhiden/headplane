@@ -30,6 +30,11 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
       "app/routes/api/registrations.ts",
       "app/layout/pending-registrations.tsx",
       "app/types/PendingRegistration.ts",
+      "app/routes/api/routes.ts",
+      "app/layout/pending-routes.tsx",
+      "app/types/PendingRoute.ts",
+      "app/server/rejected-routes.ts",
+      "drizzle/20261221000000_add_rejected_routes/migration.sql",
       "drizzle/20261218000000_add_resource_annotations/migration.sql",
       "drizzle/20261220000000_add_user_profile_annotations/migration.sql",
       "CODE_GRAPH.md",
@@ -91,6 +96,18 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
           "app/utils/live-data.tsx",
           "Sending SSE event",
           "needsRevalidateRef",
+        ],
+      },
+      {
+        id: "pending-routes",
+        tokens: [
+          "app/routes/api/routes.ts",
+          "app/layout/pending-routes.tsx",
+          "pendingRoutesResource",
+          "Incoming route advertisement",
+          "v1/node/routes/pending",
+          "rejected_routes",
+          "machine.route_reject",
         ],
       },
     ];
@@ -186,5 +203,28 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
     const liveDataContent = readFileSync(liveDataPath, "utf-8");
     expect(liveDataContent).toContain("needsRevalidateRef");
     expect(liveDataContent).toContain("hasConnectedRef");
+  });
+
+  it("preserves pending route approval wiring", () => {
+    const actionPath = resolve(rootDir, "app/routes/api/routes.ts");
+    const actionContent = readFileSync(actionPath, "utf-8");
+    expect(actionContent).toContain("pendingRoutesResource");
+    expect(actionContent).toContain("api.nodes.approveRoutes");
+    expect(actionContent).toContain("rejectedRoutes.reject");
+
+    const liveStorePath = resolve(rootDir, "app/server/headscale/live-store.ts");
+    expect(readFileSync(liveStorePath, "utf-8")).toContain("pendingRoutesResource");
+
+    const nodesApiPath = resolve(rootDir, "app/server/headscale/api/resources/nodes.ts");
+    expect(readFileSync(nodesApiPath, "utf-8")).toContain("v1/node/routes/pending");
+
+    const capabilitiesPath = resolve(rootDir, "app/server/headscale/api/capabilities.ts");
+    expect(readFileSync(capabilitiesPath, "utf-8")).toContain("pendingRoutesSupported");
+
+    const rejectedPath = resolve(rootDir, "app/server/rejected-routes.ts");
+    expect(readFileSync(rejectedPath, "utf-8")).toContain("rejectedRoutes");
+
+    const schemaPath = resolve(rootDir, "app/server/db/schema.ts");
+    expect(readFileSync(schemaPath, "utf-8")).toContain("rejected_routes");
   });
 });

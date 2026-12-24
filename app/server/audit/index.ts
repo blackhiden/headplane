@@ -14,6 +14,7 @@ export type AuditAction =
   | "machine.delete"
   | "machine.tags"
   | "machine.routes"
+  | "machine.route_reject"
   | "machine.reassign"
   | "acl.update"
   | "dns.update"

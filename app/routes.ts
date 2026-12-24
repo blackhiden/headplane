@@ -10,6 +10,7 @@ export default [
     route("/color-scheme", "routes/util/color-scheme.ts"),
     route("/update-check", "routes/util/update-check.ts"),
     route("/registrations", "routes/api/registrations.ts"),
+    route("/routes", "routes/api/routes.ts"),
     ...prefix("/v1/headplane", [route("/settings", "routes/api/v1/headplane-settings.ts")]),
     ...prefix("/admin", [
       route("/apikeys", "routes/api/admin/apikeys.ts"),

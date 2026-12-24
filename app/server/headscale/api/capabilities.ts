@@ -69,6 +69,12 @@ export interface Capabilities {
    * node registrations waiting for an administrator. Fork-only.
    */
   readonly pendingRegistrationsSupported: boolean;
+
+  /**
+   * The server exposes `GET /api/v1/node/routes/pending` to list route
+   * advertisements waiting for an administrator. Fork-only.
+   */
+  readonly pendingRoutesSupported: boolean;
 }
 
 export function capabilitiesFor(version: ServerVersion): Capabilities {
@@ -81,5 +87,6 @@ export function capabilitiesFor(version: ServerVersion): Capabilities {
     policySupportsGrants: gte(version, "0.29.0"),
     signInCanRequireVerifiedEmail: gte(version, "0.28.0"),
     pendingRegistrationsSupported: version.unknown || version.major >= 1,
+    pendingRoutesSupported: version.unknown || version.major >= 1,
   };
 }

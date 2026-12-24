@@ -114,6 +114,20 @@ The primary key is the pair (`resource_type`, `resource_id`). The table has no f
 
 ---
 
+### 7. `rejected_routes` Table
+
+Stores route advertisements an administrator rejected from the pending-route popup, so the same route is not offered again. Approving the route removes its row.
+
+| Column       | Type      | Nullable | Description                             |
+| ------------ | --------- | -------- | --------------------------------------- |
+| `node_id`    | `TEXT`    | No       | Headscale node ID advertising the route |
+| `route`      | `TEXT`    | No       | CIDR prefix or exit route (`0.0.0.0/0`) |
+| `created_at` | `INTEGER` | No       | When the route was rejected             |
+
+The primary key is the pair (`node_id`, `route`).
+
+---
+
 ## Configuration Schema (`app/server/config/config-schema.ts`)
 
 Headplane configuration is defined in YAML (`config.yaml`) and validated using ArkType.

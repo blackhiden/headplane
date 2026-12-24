@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 
 import Button from "~/components/button";
@@ -10,18 +10,17 @@ import { getUserDisplayName, sortUsersByDisplayName } from "~/utils/user";
 export interface PendingRegistrationsProps {
   registrations: PendingRegistration[];
   users: User[];
+  onDismiss: (authId: string) => void;
 }
 
-export default function PendingRegistrations({ registrations, users }: PendingRegistrationsProps) {
+export default function PendingRegistrations({
+  registrations,
+  users,
+  onDismiss,
+}: PendingRegistrationsProps) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [selectedUser, setSelectedUser] = useState("");
-
-  const pending = useMemo(
-    () => registrations.filter((registration) => !dismissed.has(registration.authId)),
-    [registrations, dismissed],
-  );
-  const current = pending[0];
+  const current = registrations[0];
 
   // Reset the owner selection when the request being shown changes.
   useEffect(() => {
@@ -38,7 +37,7 @@ export default function PendingRegistrations({ registrations, users }: PendingRe
 
   function dismiss() {
     if (current) {
-      setDismissed((prev) => new Set(prev).add(current.authId));
+      onDismiss(current.authId);
     }
   }
 
@@ -72,7 +71,7 @@ export default function PendingRegistrations({ registrations, users }: PendingRe
             <DialogTitle>Incoming authentication</DialogTitle>
             <DialogDescription>
               A device is waiting to join the tailnet. Choose an owner and accept or reject it.
-              {pending.length > 1 ? ` (${pending.length} pending)` : ""}
+              {registrations.length > 1 ? ` (${registrations.length} pending)` : ""}
             </DialogDescription>
           </div>
 

@@ -51,6 +51,11 @@ for file in \
   "app/routes/api/registrations.ts" \
   "app/layout/pending-registrations.tsx" \
   "app/types/PendingRegistration.ts" \
+  "app/routes/api/routes.ts" \
+  "app/layout/pending-routes.tsx" \
+  "app/types/PendingRoute.ts" \
+  "app/server/rejected-routes.ts" \
+  "drizzle/20261221000000_add_rejected_routes/migration.sql" \
   "drizzle/20261218000000_add_resource_annotations/migration.sql" \
   "drizzle/20261220000000_add_user_profile_annotations/migration.sql" \
   "CODE_GRAPH.md" \
@@ -227,6 +232,42 @@ else
   fail "Live data is missing deferred revalidation or reconnect catch-up ($LIVE_DATA)"
 fi
 
+# 3h. Pending route approval
+ROUTES_ACTION="app/routes/api/routes.ts"
+if grep -q "pendingRoutesResource" "$ROUTES_ACTION" && grep -q "api.nodes.approveRoutes" "$ROUTES_ACTION" && grep -q "rejectedRoutes.reject" "$ROUTES_ACTION"; then
+  pass "Pending route action accepts and rejects routes ($ROUTES_ACTION)"
+else
+  fail "Pending route action is missing accept/reject wiring ($ROUTES_ACTION)"
+fi
+
+ROUTES_POPUP="app/layout/pending-routes.tsx"
+if grep -q "Incoming route advertisement" "$ROUTES_POPUP" && grep -q "/api/routes" "$ROUTES_POPUP"; then
+  pass "Pending route popup renders and submits to the action ($ROUTES_POPUP)"
+else
+  fail "Pending route popup is missing its content or action target ($ROUTES_POPUP)"
+fi
+
+REJECTED_ROUTES="app/server/rejected-routes.ts"
+if grep -q "rejectedRoutes" "$REJECTED_ROUTES" && grep -q "routeKey" "$REJECTED_ROUTES"; then
+  pass "Rejected route service persists rejections ($REJECTED_ROUTES)"
+else
+  fail "Rejected route service is missing persistence ($REJECTED_ROUTES)"
+fi
+
+ROUTES_LIVE_STORE="app/server/headscale/live-store.ts"
+if grep -q "pendingRoutesResource" "$ROUTES_LIVE_STORE"; then
+  pass "Live store polls pending routes ($ROUTES_LIVE_STORE)"
+else
+  fail "Live store is missing the pending routes resource ($ROUTES_LIVE_STORE)"
+fi
+
+ROUTES_API="app/server/headscale/api/resources/nodes.ts"
+if grep -q "v1/node/routes/pending" "$ROUTES_API" && grep -q "listPendingRoutes" "$ROUTES_API"; then
+  pass "Node API client lists pending routes ($ROUTES_API)"
+else
+  fail "Node API client is missing pending route support ($ROUTES_API)"
+fi
+
 # 4. Check Build Defines (vite.config.ts)
 VITE_CONFIG="vite.config.ts"
 if grep -q "__COMMIT_HASH__" "$VITE_CONFIG" && grep -q "__BUILD_TIME__" "$VITE_CONFIG"; then
@@ -268,6 +309,7 @@ if [ -f "$PRESERVATION_DOC" ]; then
       "build-defines|__COMMIT_HASH__;__BUILD_TIME__"
       "custom-groups-notes|resource_annotations;resolveMachineAnnotation;update_metadata;edit-user.tsx;display_name;20261220000000_add_user_profile_annotations"
       "pending-registrations|app/routes/api/registrations.ts;app/layout/pending-registrations.tsx;pendingRegistrationsResource;Incoming authentication;v1/auth/pending;app/routes/util/live.ts;app/utils/live-data.tsx;Sending SSE event;needsRevalidateRef"
+      "pending-routes|app/routes/api/routes.ts;app/layout/pending-routes.tsx;pendingRoutesResource;Incoming route advertisement;v1/node/routes/pending;rejected_routes;machine.route_reject"
     )
 
     for entry in "${feature_entries[@]}"; do

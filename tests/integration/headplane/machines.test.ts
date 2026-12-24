@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { action as registrationsAction } from "~/routes/api/registrations";
+import { action as routesAction } from "~/routes/api/routes";
 import { loader as machineLoader } from "~/routes/machines/machine";
 import { machineAction } from "~/routes/machines/machine-actions";
 import { loader as machinesLoader } from "~/routes/machines/overview";
@@ -97,6 +98,42 @@ describe("machines on a real tailnet", () => {
     });
 
     expect(statusOf(result)).toBe(200);
+  });
+
+  test("a pending route is accepted from the routes action", async () => {
+    const router = await tailnet.node({
+      name: "route-accept",
+      user: "alice@",
+      routes: ["10.30.0.0/24"],
+    });
+
+    const result = await app.call(routesAction, "/api/routes", {
+      as: owner,
+      form: { intent: "accept", node_id: router.id, route: "10.30.0.0/24" },
+    });
+
+    expect(statusOf(result)).toBe(200);
+    await waitFor("route to be approved", async () => {
+      const node = await tailnet.api.nodes.get(router.id);
+      expect(node.approvedRoutes).toContain("10.30.0.0/24");
+    });
+  });
+
+  test("a pending route is rejected from the routes action", async () => {
+    const router = await tailnet.node({
+      name: "route-reject",
+      user: "alice@",
+      routes: ["10.31.0.0/24"],
+    });
+
+    const result = await app.call(routesAction, "/api/routes", {
+      as: owner,
+      form: { intent: "reject", node_id: router.id, route: "10.31.0.0/24" },
+    });
+
+    expect(statusOf(result)).toBe(200);
+    const node = await tailnet.api.nodes.get(router.id);
+    expect(node.approvedRoutes).not.toContain("10.31.0.0/24");
   });
 
   test("peers see a machine by its new name after a rename", async () => {

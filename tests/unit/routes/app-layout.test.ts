@@ -7,6 +7,7 @@ import {
   headscaleConfigContext,
   headscaleContext,
   headscaleLiveStoreContext,
+  rejectedRoutesContext,
   requestApiContext,
 } from "~/server/context";
 
@@ -40,12 +41,18 @@ describe("app layout loader", () => {
         }
         if (key === headscaleContext) {
           return {
-            capabilities: { pendingRegistrationsSupported: false },
+            capabilities: {
+              pendingRegistrationsSupported: false,
+              pendingRoutesSupported: false,
+            },
             health: vi.fn().mockResolvedValue(false),
           };
         }
         if (key === headscaleConfigContext) return { readable: vi.fn().mockReturnValue(true) };
         if (key === headscaleLiveStoreContext) return {};
+        if (key === rejectedRoutesContext) {
+          return { list: vi.fn().mockResolvedValue(new Set()) };
+        }
         return undefined;
       },
     };
