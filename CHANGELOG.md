@@ -2,12 +2,18 @@
 
 ## Changes
 
+- The **Machines** page's Tag filter has a **(no tag)** option that lists the machines without a tag (closes [#739](https://github.com/tale/headplane/issues/739)).
+- Synchronized with upstream Headplane main branch (commit `5ae9e1b`), incorporating the **(no tag)** machine filter and DNS record identity fixes while preserving all fork-specific features.
 - The **Unlinked Headscale Users** table now has an **Edit** menu in place of **Rename**. It edits a Headscale user's **Username**, **Display Name**, **Email**, and custom **Groups** in one dialog. Display name and email are stored in Headplane because Headscale has no API to update them after creation; clearing either field falls back to Headscale's value.
 - Machines and Headscale users can now be classified with custom **Groups** and given an editable **Note** on the **Machines** and **Users** pages. Groups and notes are stored in Headplane's own database, so they survive reloads and restarts and apply to linked and unlinked Headscale users alike. They don't change ACL policy, tags, or tailnet access; the ACL group editor is now labelled **Edit ACL groups** to tell the two apart.
 - A machine with no custom groups of its own now inherits the custom groups of its owning Headscale user, and keeps them in sync until the machine is given its own groups. The **Machines** and **Unlinked Headscale Users** tables can also be filtered by custom group.
 - The **Machines** table now shows **Display Name** (the machine owner's display name) before **Name** (the machine's given name), and both the **Machines** and **Unlinked Headscale Users** tables can be sorted by every column, including multi-value **Groups**.
 - Buttons, dialogs, form submissions, and navigation tabs/menu actions now show a spinner and disable while the request or page change is in progress.
 - Editing a Headscale user from the Users page now updates the owner display name and username shown on that user's machines, and the Machines table shows the owner username under **Display Name**.
+
+## Fixes
+
+- Removing a DNS record no longer removes every other record with the same name and type. A domain can also have several records of the same type with different addresses (closes [#660](https://github.com/tale/headplane/issues/660)).
 
 # 1.0.21 (December 17, 2026)
 
@@ -531,6 +537,7 @@ If you have any records defined inline under `dns.extra_records`, they will be r
 - Browser SSH no longer says it isn't available when Headplane can't reach its own public address, as happens behind some reverse proxies. The page checks for its files when it loads them instead.
 - Accounts created through single sign-on now record their first sign-in. Previously their last sign-in time stayed empty until they signed in again.
 - The session cookie is now `HttpOnly`, so scripts running on the page can't read it. For API key sign-ins the cookie carries the API key itself (closes [#694](https://github.com/tale/headplane/issues/694)).
+- Removing a DNS record no longer removes every other record with the same name and type. A domain can also have several records of the same type with different addresses (closes [#660](https://github.com/tale/headplane/issues/660)).
 
 # 0.8.3 (December 12, 2026)
 

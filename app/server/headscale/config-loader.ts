@@ -6,7 +6,7 @@ import { Document, parseDocument } from "yaml";
 import { ConfigError } from "~/server/config/error";
 import log from "~/utils/log";
 
-import { DNSRecord, HeadscaleDNSConfig, loadHeadscaleDNS } from "./config-dns";
+import { DNSRecord, HeadscaleDNSConfig, isSameRecord, loadHeadscaleDNS } from "./config-dns";
 
 interface PatchConfig {
   path: string;
@@ -305,7 +305,7 @@ async function addDNS(config: HeadscaleConfigState, record: DNSRecord) {
   }
 
   const records = config.dns.r;
-  if (records.some((i) => i.name === record.name && i.type === record.type)) {
+  if (records.some((i) => isSameRecord(i, record))) {
     log.debug("config", "DNS record already exists");
     return;
   }
@@ -318,7 +318,7 @@ async function removeDNS(config: HeadscaleConfigState, record: DNSRecord) {
     throw new Error("DNS records are only writable through dns.extra_records_path");
   }
 
-  const records = config.dns.r.filter((i) => i.name !== record.name || i.type !== record.type);
+  const records = config.dns.r.filter((i) => !isSameRecord(i, record));
   await config.dns.patch(records);
 }
 

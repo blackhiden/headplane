@@ -232,7 +232,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
           node.ipAddresses.some((ip) => ip.toLowerCase().includes(query))) &&
         (filterUser === null ||
           (filterUser === "tag-owned" ? !node.user : node.user?.name === filterUser)) &&
-        (filterTag === null || (node.tags?.includes(filterTag) ?? false)) &&
+        (filterTag === null ||
+          (filterTag === "untagged" ? node.tags.length === 0 : node.tags.includes(filterTag))) &&
         (filterGroup === null ||
           (loaderData.annotations[node.id]?.groups.includes(filterGroup) ?? false)) &&
         (filterStatus === null || STATUS_MATCH[filterStatus](node)) &&
