@@ -1,10 +1,9 @@
-import { Info, QrCode, X } from "lucide-react";
+import { Info, QrCode } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 
 import Code from "~/components/code";
 import EmptyState from "~/components/empty-state";
-import Input from "~/components/input";
 import Link from "~/components/link";
 import PageError from "~/components/page-error";
 import { SortHeader } from "~/components/table";
@@ -42,6 +41,7 @@ import type { Route } from "./+types/overview";
 import BulkActions from "./components/bulk-actions";
 import { MachineFilters } from "./components/machine-filters";
 import MachineRow from "./components/machine-row";
+import { MachineSearch } from "./components/machine-search";
 import NewMachine from "./dialogs/new";
 import { useMachineFilterParams } from "./hooks/use-machine-filter-params";
 import { machineAction } from "./machine-actions";
@@ -153,7 +153,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     magic,
     nodes,
     populatedNodes,
-    preAuth: auth.can(principal, Capabilities.generate_authkeys),
     publicServer: config.headscale.public_url,
     server: config.headscale.url,
     supportsNodeOwnerChange: supportsNodeOwnerChange,
@@ -187,12 +186,15 @@ const EXPIRY_MATCH: Record<string, (n: PopulatedNode) => boolean> = {
 };
 
 export default function Page({ loaderData }: Route.ComponentProps) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { key } = useLocation();
+  const [searchParams] = useSearchParams();
   const [sortField, setSortField] = useState<SortField>("name");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  const searchQuery = searchParams.get("q") ?? "";
+  // What was typed since the last navigation wins over the router's URL.
+  const [typed, setTyped] = useState<{ key: string; query: string }>();
+  const searchQuery = typed?.key === key ? typed.query : (searchParams.get("q") ?? "");
   const {
     filterUser,
     filterTag,
@@ -202,25 +204,18 @@ export default function Page({ loaderData }: Route.ComponentProps) {
     filterOS,
     filterExpiry,
     hasActiveFilters,
+    clearFilters,
   } = useMachineFilterParams();
 
-  const setSearchQuery = (value: string) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      const v = value.slice(0, 100);
-      if (v) next.set("q", v);
-      else next.delete("q");
-      return next;
-    });
-  };
+  // Navigating on each keystroke would reload the list and cancel live updates.
+  function search(query: string) {
+    setTyped({ key, query });
 
-  const clearSearch = () => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete("q");
-      return next;
-    });
-  };
+    const url = new URL(window.location.href);
+    if (query) url.searchParams.set("q", query);
+    else url.searchParams.delete("q");
+    window.history.replaceState(window.history.state, "", url);
+  }
 
   const filteredAndSortedNodes = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
@@ -431,8 +426,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
               Scan QR
             </Link>
             <NewMachine
-              disabledKeys={loaderData.preAuth ? [] : ["pre-auth"]}
-              isDisabled={!loaderData.writable}
+              canRegister={loaderData.writable}
               server={loaderData.publicServer ?? loaderData.server}
               users={loaderData.users}
             />
@@ -469,39 +463,14 @@ export default function Page({ loaderData }: Route.ComponentProps) {
             Scan QR
           </Link>
           <NewMachine
-            disabledKeys={loaderData.preAuth ? [] : ["pre-auth"]}
-            isDisabled={!loaderData.writable}
+            canRegister={loaderData.writable}
             server={loaderData.publicServer ?? loaderData.server}
             users={loaderData.users}
           />
         </div>
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative w-64">
-          <Input
-            label="Search machines"
-            labelHidden
-            maxLength={100}
-            onChange={setSearchQuery}
-            placeholder="Search by name or IP address..."
-            value={searchQuery}
-          />
-          {searchQuery && (
-            <button
-              aria-label="Clear search"
-              className={cn(
-                "absolute right-2 top-1/2 -translate-y-1/2",
-                "p-1 rounded-full",
-                "text-faint hover:text-muted",
-                "hover:bg-subtle",
-              )}
-              onClick={clearSearch}
-              type="button"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        <MachineSearch initialQuery={searchQuery} key={key} onSearch={search} />
         <MachineFilters
           groups={loaderData.existingGroups}
           populatedNodes={loaderData.populatedNodes}
@@ -638,8 +607,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                     action={{
                       label: "Clear Filters",
                       onClick: () => {
-                        clearSearch();
-                        setSearchParams(new URLSearchParams());
+                        search("");
+                        clearFilters();
                       },
                       variant: "light",
                     }}

@@ -117,7 +117,7 @@ export default function Header({ user, access, configAvailable }: HeaderProps) {
             <nav className="hidden items-center gap-x-1 overflow-x-auto text-sm font-medium md:flex">
               {tabs.map((tab) => {
                 if (!access[tab.key]) return null;
-                if ((tab.key === "dns" || tab.key === "settings") && !configAvailable) return null;
+                if (tab.key === "dns" && !configAvailable) return null;
                 const isTabPending = isNavigating && pendingTab === tab.to;
 
                 return (
@@ -259,7 +259,7 @@ export default function Header({ user, access, configAvailable }: HeaderProps) {
           <nav className="flex items-center gap-x-2 text-sm font-medium transition-opacity duration-100">
             {tabs.map((tab) => {
               if (!access[tab.key]) return null;
-              if ((tab.key === "dns" || tab.key === "settings") && !configAvailable) return null;
+              if (tab.key === "dns" && !configAvailable) return null;
               const isTabPending = isNavigating && pendingTab === tab.to;
 
               return (
