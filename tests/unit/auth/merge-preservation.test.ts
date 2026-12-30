@@ -226,5 +226,10 @@ describe("Merge Preservation: Local Administrator Authentication", () => {
 
     const schemaPath = resolve(rootDir, "app/server/db/schema.ts");
     expect(readFileSync(schemaPath, "utf-8")).toContain("rejected_routes");
+
+    const contextPath = resolve(rootDir, "app/server/context.ts");
+    const contextContent = readFileSync(contextPath, "utf-8");
+    expect(contextContent).toContain("pendingRoutesResource");
+    expect(contextContent).toContain("rejectedRoutesContext");
   });
 });

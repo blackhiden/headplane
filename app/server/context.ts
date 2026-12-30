@@ -17,6 +17,7 @@ import {
   createLiveStore,
   nodesResource,
   pendingRegistrationsResource,
+  pendingRoutesResource,
   usersResource,
 } from "./headscale/live-store";
 import { type AgentManager, createAgentManager } from "./hp-agent";
@@ -98,7 +99,12 @@ export async function createAppContext(config: HeadplaneConfig) {
   });
   const oidc = buildOidc(config, headscaleApiKey, localAdmin);
 
-  const hsLive = createLiveStore([nodesResource, usersResource, pendingRegistrationsResource]);
+  const hsLive = createLiveStore([
+    nodesResource,
+    usersResource,
+    pendingRegistrationsResource,
+    pendingRoutesResource,
+  ]);
   const hs = await loadHeadscaleConfig(
     config.headscale.config_path,
     config.headscale.dns_records_path,

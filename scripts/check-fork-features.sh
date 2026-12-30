@@ -268,6 +268,13 @@ else
   fail "Node API client is missing pending route support ($ROUTES_API)"
 fi
 
+CONTEXT_ROUTES="app/server/context.ts"
+if grep -q "pendingRoutesResource" "$CONTEXT_ROUTES" && grep -q "rejectedRoutesContext" "$CONTEXT_ROUTES"; then
+  pass "Context registers pending routes resource and rejected routes ($CONTEXT_ROUTES)"
+else
+  fail "Context is missing pending routes resource or rejected routes ($CONTEXT_ROUTES)"
+fi
+
 # 4. Check Build Defines (vite.config.ts)
 VITE_CONFIG="vite.config.ts"
 if grep -q "__COMMIT_HASH__" "$VITE_CONFIG" && grep -q "__BUILD_TIME__" "$VITE_CONFIG"; then
