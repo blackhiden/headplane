@@ -558,7 +558,10 @@ reject it.
   - `drizzle/20261221000000_add_rejected_routes/migration.sql` — creates the
     table.
   - `app/server/context.ts` — exposes `rejectedRoutesContext` and registers
-    `pendingRoutesResource` in the live store.
+    `pendingRoutesResource` in `createLiveStore([...])`. Without that
+    registration `get()` throws `LiveStore: unknown resource "pendingRoutes"`,
+    the layout loader swallows the error, and the popup silently never appears;
+    `check:fork` and `merge-preservation.test.ts` guard it.
   - `app/server/audit/index.ts` — adds the `machine.route_reject` audit action.
   - `app/routes.ts` — registers `/api/routes`.
   - `app/routes/audit/overview.tsx` — adds `machine.reject` and
