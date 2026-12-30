@@ -256,6 +256,12 @@ Fork-specific Headplane Agent improvements:
 - Fault tolerance and retry logic
 - Enhanced caching and periodic sync model
 - Extended integration tests
+- A failed sync reports the reason: the agent's last `LOG FATAL`/`LOG ERROR`
+  line is kept per child process and appended to the "Agent process closed
+  unexpectedly" error.
+- `assertTagInPolicy()` checks the policy's `tagOwners` for the agent's tag
+  before it creates the pre-auth key, since Headscale refuses a key whose tag
+  the policy does not define.
 
 <!-- HEADPLANE-FORK-FEATURE:END agent -->
 

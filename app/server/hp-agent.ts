@@ -8,6 +8,7 @@ import { inArray, notInArray, sql } from "drizzle-orm";
 import { NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
 
 import { HostInfo, type Machine } from "~/types";
+import { parsePolicy } from "~/utils/acl-policy";
 import log from "~/utils/log";
 
 import { HeadplaneConfig } from "./config/config-schema";
@@ -155,6 +156,9 @@ export async function createAgentManager(
   let pendingResync = false;
   const stopping = new WeakSet<ChildProcess>();
   const registering = new WeakSet<ChildProcess>();
+  // The agent says why it is exiting on stderr; keep the last one so a
+  // process that dies before answering can report the reason.
+  const agentErrors = new WeakMap<ChildProcess, string>();
 
   function spawnAgent(authKey?: string): ChildProcess {
     if (disposed) {
@@ -208,6 +212,13 @@ export async function createAgentManager(
       }
 
       log.debug("agent", "%s", text);
+
+      for (const line of text.split("\n")) {
+        const match = /^LOG (?:FATAL|ERROR) (.*)$/.exec(line.trim());
+        if (match) {
+          agentErrors.set(child, match[1]);
+        }
+      }
 
       // tsnet prints an auth URL when it falls back to interactive login.
       const authMatch = text.match(
@@ -382,6 +393,33 @@ export async function createAgentManager(
     }
   }
 
+  // Headscale refuses a pre-auth key whose tag is not in the policy's
+  // tagOwners, which kills the agent on startup. Say so before spawning it.
+  async function assertTagInPolicy(tag: string) {
+    const policy = await withTimeout(
+      apiClient.policy.get(),
+      "Headscale didn't return the policy in time",
+    ).then(
+      (result) => result.policy,
+      () => undefined,
+    );
+
+    if (!policy?.trim()) {
+      return;
+    }
+
+    const parsed = parsePolicy(policy);
+    if (!parsed.ok) {
+      return;
+    }
+
+    if (!(tag in parsed.policy.tagOwners)) {
+      throw new Error(
+        `The ACL policy doesn't define ${tag} in tagOwners, so Headscale refuses the agent's pre-auth key`,
+      );
+    }
+  }
+
   async function startProcess(): Promise<ChildProcess> {
     if (disposed) {
       throw new Error("The agent manager has been shut down");
@@ -411,6 +449,7 @@ export async function createAgentManager(
     }
 
     log.info("agent", "Registering the agent with a pre-auth key");
+    await assertTagInPolicy(`tag:${hostName}`);
     const authKey = await withTimeout(
       apiClient.preAuthKeys.create({
         user: null,
@@ -460,7 +499,12 @@ export async function createAgentManager(
           return;
         }
 
-        throw new Error("Agent process closed unexpectedly");
+        const reason = agentErrors.get(child);
+        throw new Error(
+          reason
+            ? `Agent process closed unexpectedly: ${reason}`
+            : "Agent process closed unexpectedly",
+        );
       }
 
       const output = JSON.parse(line) as AgentOutput;

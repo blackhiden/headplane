@@ -200,7 +200,11 @@ export default function MachineRow({
       </td>
       <td className="py-2">
         <div className="flex items-start gap-x-1">
-          <StatusCircle className="mt-0.5 h-4 w-4" isOnline={node.online && !node.expired} />
+          <StatusCircle
+            className="mt-1.5"
+            isExpired={node.expired}
+            isOnline={node.online && !node.expired}
+          />
           <div>
             <p className={cn("text-sm", "text-muted")} suppressHydrationWarning>
               {node.online && !node.expired

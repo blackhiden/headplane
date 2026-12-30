@@ -6,21 +6,27 @@ import StatusCircle from "~/components/status-circle";
 describe("StatusCircle", () => {
   test("renders online state", () => {
     render(<StatusCircle isOnline={true} />);
-    const svg = screen.getByRole("img");
-    expect(svg).toBeInTheDocument();
-    expect(svg.querySelector("title")).toHaveTextContent("Online");
+    const dot = screen.getByRole("img");
+    expect(dot).toBeInTheDocument();
+    expect(dot).toHaveAttribute("aria-label", "Online");
   });
 
   test("renders offline state", () => {
     render(<StatusCircle isOnline={false} />);
-    const svg = screen.getByRole("img");
-    expect(svg).toBeInTheDocument();
-    expect(svg.querySelector("title")).toHaveTextContent("Offline");
+    const dot = screen.getByRole("img");
+    expect(dot).toBeInTheDocument();
+    expect(dot).toHaveAttribute("aria-label", "Offline");
+  });
+
+  test("renders expired state", () => {
+    render(<StatusCircle isExpired={true} isOnline={false} />);
+    const dot = screen.getByRole("img");
+    expect(dot).toHaveAttribute("aria-label", "Expired");
   });
 
   test("applies custom className", () => {
     render(<StatusCircle isOnline={true} className="custom-class" />);
-    const svg = screen.getByRole("img");
-    expect(svg.getAttribute("class")).toContain("custom-class");
+    const dot = screen.getByRole("img");
+    expect(dot.getAttribute("class")).toContain("custom-class");
   });
 });

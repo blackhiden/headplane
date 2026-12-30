@@ -98,6 +98,9 @@ removed by hand.
   described in [TLS & certificates](/configuration/tls).
 - **Some machines have no version or OS**: the ACL policy keeps them from
   being the agent's peers. See [access rules](#access-rules).
+- **Settings → Agent says the policy doesn't define the agent's tag in
+  `tagOwners`**: Headscale refuses the agent's pre-auth key until the tag is
+  listed there. See [access rules](#access-rules).
 - **The agent can't reach Headscale from a container**: in a container with
   all capabilities dropped and more than one network, the agent can end up
   sending its connection to Headscale out the default network instead of
