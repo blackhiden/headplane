@@ -17,6 +17,8 @@
 
 ## Fixes
 
+- The agent page no longer shows a giant grey circle where the status dot belongs. The dot had lost its size and stretched across the row, pushing the status text off the page. The machine detail page's status dot is small again too.
+- When the agent cannot join the tailnet, the agent page now says why instead of only "Agent process closed unexpectedly". A policy that doesn't list the agent's tag in `tagOwners` is reported before the agent starts, since Headscale refuses its pre-auth key.
 - Searching the machines list no longer lags or drops letters while typing. Every keystroke used to reload the list from Headscale, which was slowest on large tailnets, and added a step to the browser's history (closes [#692](https://github.com/tale/headplane/issues/692)).
 - The machines pages no longer send the auth key a machine joined with to the browser. Previously anyone who could view machines could read it, in full on Headscale 0.27 and for keys created before 0.28.
 - The agent reconnects after Headscale restarts when `headscale.url` is a plain `http://` address with a hostname, such as `http://headscale:8080`. Previously it kept retrying on port 443 until Headplane restarted, while machine details went stale and the agent page still showed it as healthy. A sync without a connection to Headscale now counts as failed (closes [#661](https://github.com/tale/headplane/issues/661)).

@@ -312,7 +312,7 @@ if [ -f "$PRESERVATION_DOC" ]; then
       "ui-components|empty-state.tsx"
       "design-system|Semantic color tokens"
       "backend|/api/admin/server-info"
-      "agent|Fault tolerance and retry logic"
+      "agent|Fault tolerance and retry logic;assertTagInPolicy"
       "build-defines|__COMMIT_HASH__;__BUILD_TIME__"
       "custom-groups-notes|resource_annotations;resolveMachineAnnotation;update_metadata;edit-user.tsx;display_name;20261220000000_add_user_profile_annotations"
       "pending-registrations|app/routes/api/registrations.ts;app/layout/pending-registrations.tsx;pendingRegistrationsResource;Incoming authentication;v1/auth/pending;app/routes/util/live.ts;app/utils/live-data.tsx;Sending SSE event;needsRevalidateRef"
