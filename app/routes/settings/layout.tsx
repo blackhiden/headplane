@@ -17,6 +17,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       auth.can(principal, Capabilities.read_feature) &&
       headscaleConfig.writable() &&
       headscaleConfig.hasOIDCConfig(),
+    isAdmin: auth.can(principal, Capabilities.configure_iam),
   };
 }
 
@@ -27,12 +28,13 @@ export default function Layout({ loaderData }: Route.ComponentProps) {
       ? [{ to: "/settings/restrictions", label: "Sign-in restrictions" }]
       : []),
     { to: "/settings/agent", label: "Agent" },
+    ...(loaderData.isAdmin ? [{ to: "/admin", label: "Administration" }] : []),
   ];
 
   return (
     <>
       <PageHeader
-        description="How machines join your tailnet, who can sign in, and the Headplane agent."
+        description="How machines join your tailnet, who can sign in, the Headplane agent, and administration."
         title="Settings"
       />
       <div className="grid gap-x-12 gap-y-6 md:grid-cols-[11rem_minmax(0,1fr)]">

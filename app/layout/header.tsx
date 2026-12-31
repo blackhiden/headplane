@@ -14,7 +14,6 @@ import {
   Route,
   Server,
   Settings,
-  ShieldAlert,
   Sun,
   Users,
 } from "lucide-react";
@@ -33,6 +32,8 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "~/compo
 import { useUpdateCheckContext } from "~/update-check";
 import cn from "~/utils/cn";
 import type { ColorScheme } from "~/utils/color-scheme";
+
+import { canSeeTab } from "./navigation";
 
 export interface HeaderProps {
   user: {
@@ -65,7 +66,6 @@ const tabs = [
   { to: "/derp", icon: Radio, label: "DERP", key: "audit" },
   { to: "/instances", icon: Server, label: "Instances", key: "settings" },
   { to: "/audit", icon: History, label: "Audit", key: "audit" },
-  { to: "/admin", icon: ShieldAlert, label: "Admin", key: "admin" },
   { to: "/settings", icon: Settings, label: "Settings", key: "settings" },
 ] as const;
 
@@ -116,8 +116,7 @@ export default function Header({ user, access, configAvailable }: HeaderProps) {
           {showTabs && (
             <nav className="hidden items-center gap-x-1 overflow-x-auto text-sm font-medium md:flex">
               {tabs.map((tab) => {
-                if (!access[tab.key]) return null;
-                if (tab.key === "dns" && !configAvailable) return null;
+                if (!canSeeTab(tab, access, configAvailable)) return null;
                 const isTabPending = isNavigating && pendingTab === tab.to;
 
                 return (
@@ -258,8 +257,7 @@ export default function Header({ user, access, configAvailable }: HeaderProps) {
         <div className="block overflow-x-auto p-2 md:hidden">
           <nav className="flex items-center gap-x-2 text-sm font-medium transition-opacity duration-100">
             {tabs.map((tab) => {
-              if (!access[tab.key]) return null;
-              if (tab.key === "dns" && !configAvailable) return null;
+              if (!canSeeTab(tab, access, configAvailable)) return null;
               const isTabPending = isNavigating && pendingTab === tab.to;
 
               return (

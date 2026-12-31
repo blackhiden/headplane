@@ -199,7 +199,8 @@ Additional navigation tabs and routes not present in upstream:
 - `/derp` — DERP server status and configuration
 - `/instances` — Multi-instance dashboard
 - `/audit` — Audit log viewer
-- `/admin` — Administration panel with API key management
+- `/admin` — Administration panel with API key management (reached from
+  Settings → Administration)
 - `/admin/admin/users` — Local administrator profile and password management
 
 <!-- HEADPLANE-FORK-FEATURE:END navigation -->
