@@ -145,7 +145,7 @@ export default function Page({ loaderData, actionData }: Route.ComponentProps) {
 
       <div className="grid gap-8 lg:grid-cols-3">
         {/* User Info Section */}
-        <Card variant="flat" className="max-w-none">
+        <Card variant="flat" className="max-w-none self-start">
           <Card.Title>User Information</Card.Title>
           <Card.Text>Your account details and identity.</Card.Text>
           <div className="mt-4 flex flex-col gap-2">

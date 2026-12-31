@@ -3,7 +3,7 @@
 ## Changes
 
 - Profile settings (username, display name, avatar, and theme) are now saved in Headplane's database instead of `config.yaml`, so they can be changed when the config file is read-only. On startup Headplane reads the saved values and falls back to the config file for any value that has not been saved.
-- The Profile Settings page now shows **User Information**, **Settings**, and **Change Password** in a single row of three equal columns that fills the page width.
+- The Profile Settings page now shows **User Information**, **Settings**, and **Change Password** in a single row of three equal columns that fills the page width, with **User Information** sized to its content.
 - Opening `/` now redirects to Headplane instead of showing a blank 404 page (closes [#738](https://github.com/tale/headplane/issues/738)).
 - Auth keys can be created with **Never expires**, which sets the expiry to 1,000 years (closes [#630](https://github.com/tale/headplane/issues/630)).
 - Everyone who can create auth keys now sees the **Settings** tab, and viewers and auditors can get there from **Add machine** (closes [#734](https://github.com/tale/headplane/issues/734)).
