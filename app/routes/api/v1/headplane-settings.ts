@@ -1,7 +1,10 @@
 import { data } from "react-router";
 
-import { updateConfig } from "~/server/config/write";
-import { appConfigContext, authContext } from "~/server/context";
+import { appConfigContext, authContext, headplaneSettingsContext } from "~/server/context";
+import {
+  parseHeadplaneSettingsUpdate,
+  resolveHeadplaneSettings,
+} from "~/server/headplane-settings";
 import log from "~/utils/log";
 
 import type { Route } from "./+types/headplane-settings";
@@ -14,45 +17,25 @@ interface SettingsResponse {
   apiKey: string;
 }
 
-interface SettingsUpdateRequest {
-  username?: string;
-  name?: string;
-  avatar?: string;
-  theme?: string;
-}
-
 /**
  * GET /api/v1/headplane/settings
- * Returns the current user's settings from config.yaml
+ * Returns the current user's settings. Values stored in the database take
+ * precedence; missing values fall back to the config file.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const auth = context.get(authContext);
   const config = context.get(appConfigContext);
+  const settingsService = context.get(headplaneSettingsContext);
 
   await auth.require(request);
 
-  // Read settings from config.user
-  const user = config.user;
-  if (!user) {
-    return data<SettingsResponse>(
-      {
-        username: "",
-        name: "",
-        avatar: "",
-        theme: "light",
-        apiKey: "",
-      },
-      { status: 200 },
-    );
-  }
+  const row = await settingsService.get();
+  const settings = resolveHeadplaneSettings(row, config.user);
 
   return data<SettingsResponse>(
     {
-      username: user.username || "",
-      name: user.name || "",
-      avatar: user.avatar || "",
-      theme: "light", // Theme is not yet stored in config
-      apiKey: "", // API key is not stored here
+      ...settings,
+      apiKey: "",
     },
     { status: 200 },
   );
@@ -60,76 +43,31 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 /**
  * POST /api/v1/headplane/settings
- * Updates the user's settings in config.yaml atomically
+ * Persists the user's settings in the database so the config file does not
+ * need to be writable.
  */
 export async function action({ request, context }: Route.ActionArgs) {
   const auth = context.get(authContext);
-  const config = context.get(appConfigContext);
+  const settingsService = context.get(headplaneSettingsContext);
 
   await auth.require(request);
 
-  let body: SettingsUpdateRequest;
+  let body: Record<string, unknown>;
   try {
     body = await request.json();
   } catch {
     return data({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  // Validate username if provided
-  if (body.username !== undefined) {
-    if (typeof body.username !== "string" || body.username.trim().length === 0) {
-      return data({ error: "Username must be a non-empty string" }, { status: 400 });
-    }
+  const parsed = parseHeadplaneSettingsUpdate(body);
+  if (!parsed.ok) {
+    return data({ error: parsed.error }, { status: 400 });
   }
-
-  // Validate avatar if provided
-  if (body.avatar !== undefined && body.avatar !== "") {
-    if (typeof body.avatar !== "string") {
-      return data({ error: "Avatar must be a string" }, { status: 400 });
-    }
-
-    // Validate HTTPS URL
-    try {
-      const url = new URL(body.avatar);
-      if (url.protocol !== "https:") {
-        return data({ error: "Avatar must be an HTTPS URL" }, { status: 400 });
-      }
-    } catch {
-      return data({ error: "Avatar must be a valid HTTPS URL" }, { status: 400 });
-    }
-  }
-
-  // Validate name if provided
-  if (body.name !== undefined && typeof body.name !== "string") {
-    return data({ error: "Name must be a string" }, { status: 400 });
-  }
-
-  // Build update object for config.yaml
-  const updates: {
-    user?: { username?: string; password?: string; name?: string; avatar?: string };
-  } = {};
-
-  if (body.username !== undefined || body.name !== undefined || body.avatar !== undefined) {
-    updates.user = {};
-    if (body.username !== undefined) updates.user.username = body.username.trim();
-    if (body.name !== undefined) updates.user.name = body.name.trim() || undefined;
-    if (body.avatar !== undefined) updates.user.avatar = body.avatar.trim() || undefined;
-  }
-
-  // Get config path
-  const configPath =
-    process.env.HEADPLANE_CONFIG_PATH != null
-      ? String(process.env.HEADPLANE_CONFIG_PATH)
-      : "/etc/headplane/config.yaml";
 
   try {
-    await updateConfig(configPath, updates, { backup: true });
+    await settingsService.save(parsed.updates);
 
-    log.info(
-      "config",
-      "User settings updated for: %s",
-      updates.user?.username || config.user?.username,
-    );
+    log.info("config", "User settings updated");
 
     return data({ success: true }, { status: 200 });
   } catch (error) {

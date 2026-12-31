@@ -128,6 +128,20 @@ The primary key is the pair (`node_id`, `route`).
 
 ---
 
+### 8. `headplane_settings` Table
+
+Stores the single local administrator's profile settings edited from the Profile Settings page. Values saved here take precedence over `config.yaml`; a value that has never been saved falls back to the config file.
+
+| Column     | Type      | Nullable | Description                                     |
+| ---------- | --------- | -------- | ----------------------------------------------- |
+| `id`       | `INTEGER` | No       | Primary key, always `1` (single-row constraint) |
+| `username` | `TEXT`    | Yes      | Administrator username, or `NULL` to use config |
+| `name`     | `TEXT`    | Yes      | Display name, or `NULL` to use config           |
+| `avatar`   | `TEXT`    | Yes      | Avatar URL, or `NULL` to use config             |
+| `theme`    | `TEXT`    | No       | Theme preference (`'light'` or `'dark'`)        |
+
+---
+
 ## Configuration Schema (`app/server/config/config-schema.ts`)
 
 Headplane configuration is defined in YAML (`config.yaml`) and validated using ArkType.

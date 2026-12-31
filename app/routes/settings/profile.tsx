@@ -9,7 +9,11 @@ import Notice from "~/components/notice";
 import PageError from "~/components/page-error";
 import Text from "~/components/text";
 import Title from "~/components/title";
-import { authContext, headscaleContext } from "~/server/context";
+import { appConfigContext, authContext, headplaneSettingsContext } from "~/server/context";
+import {
+  parseHeadplaneSettingsUpdate,
+  resolveHeadplaneSettings,
+} from "~/server/headplane-settings";
 import { isUserPrincipal } from "~/server/web/auth";
 import log from "~/utils/log";
 
@@ -17,93 +21,52 @@ import type { Route } from "./+types/profile";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const auth = context.get(authContext);
-  const headscale = context.get(headscaleContext);
+  const config = context.get(appConfigContext);
+  const settingsService = context.get(headplaneSettingsContext);
 
   const principal = await auth.require(request);
 
-  // Get username from session
   const username = isUserPrincipal(principal)
     ? principal.profile.username || principal.profile.name
     : principal.displayName;
 
-  // Fetch current settings from backend
-  try {
-    const baseUrl = headscale.url;
-    const token = await auth.getSessionToken(request);
+  const row = await settingsService.get();
+  const settings = resolveHeadplaneSettings(row, config.user);
 
-    const response = await fetch(`${baseUrl}/api/v1/headplane/settings`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    if (!response.ok) {
-      log.error("settings", "Failed to fetch settings: %s", response.statusText);
-      return {
-        username,
-        settings: { username: "", name: "", avatar: "", apiKey: "", theme: "light" },
-        error: "Failed to load settings",
-      };
-    }
-
-    const settings = await response.json();
-    return { username, settings, error: null };
-  } catch (error) {
-    log.error("settings", "Error fetching settings: %s", String(error));
-    return {
-      username,
-      settings: { username: "", name: "", avatar: "", apiKey: "", theme: "light" },
-      error: "Failed to connect to server",
-    };
-  }
+  return {
+    username,
+    settings: { ...settings, apiKey: "" },
+    error: null,
+  };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
   const auth = context.get(authContext);
-  const headscale = context.get(headscaleContext);
+  const settingsService = context.get(headplaneSettingsContext);
 
   await auth.require(request);
 
   const formData = await request.formData();
   const actionId = formData.get("action_id");
 
-  const baseUrl = headscale.url;
-  const token = await auth.getSessionToken(request);
-
   if (actionId === "update_settings") {
-    const username = formData.get("username")?.toString() || undefined;
-    const name = formData.get("name")?.toString() || undefined;
-    const avatar = formData.get("avatar")?.toString() || undefined;
-    const apiKey = formData.get("api_key")?.toString() || undefined;
-    const theme = formData.get("theme")?.toString() || undefined;
+    const parsed = parseHeadplaneSettingsUpdate({
+      username: formData.get("username")?.toString(),
+      name: formData.get("name")?.toString(),
+      avatar: formData.get("avatar")?.toString(),
+      theme: formData.get("theme")?.toString(),
+    });
+
+    if (!parsed.ok) {
+      return { success: false, error: parsed.error };
+    }
 
     try {
-      const body: Record<string, string> = {};
-      if (username !== undefined) body.username = username;
-      if (name !== undefined) body.name = name;
-      if (avatar !== undefined) body.avatar = avatar;
-      if (apiKey !== undefined) body.apiKey = apiKey;
-      if (theme !== undefined) body.theme = theme;
-
-      const response = await fetch(`${baseUrl}/api/v1/headplane/settings`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(body),
-      });
-
-      if (!response.ok) {
-        const error = await response.text();
-        log.error("settings", "Failed to update settings: %s", error);
-        return { success: false, error: "Failed to update settings" };
-      }
-
+      await settingsService.save(parsed.updates);
       return { success: true, error: null };
     } catch (error) {
-      log.error("settings", "Error updating settings: %s", String(error));
-      return { success: false, error: "Failed to connect to server" };
+      log.error("config", "Error updating settings: %s", String(error));
+      return { success: false, error: "Failed to update settings" };
     }
   }
 
@@ -125,27 +88,29 @@ export async function action({ request, context }: Route.ActionArgs) {
     }
 
     try {
-      const response = await fetch(`${baseUrl}/api/v1/headplane/change-password`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+      const response = await fetch(
+        `${new URL(request.url).origin}/api/v1/headplane/change-password`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            currentPassword,
+            newPassword,
+          }),
         },
-        body: JSON.stringify({
-          currentPassword,
-          newPassword,
-        }),
-      });
+      );
 
       if (!response.ok) {
         const error = await response.text();
-        log.error("settings", "Failed to change password: %s", error);
+        log.error("config", "Failed to change password: %s", error);
         return { success: false, error: "Failed to change password. Check your current password." };
       }
 
       return { success: true, error: null, message: "Password changed successfully" };
     } catch (error) {
-      log.error("settings", "Error changing password: %s", String(error));
+      log.error("config", "Error changing password: %s", String(error));
       return { success: false, error: "Failed to connect to server" };
     }
   }
@@ -178,125 +143,129 @@ export default function Page({ loaderData, actionData }: Route.ComponentProps) {
         </Notice>
       )}
 
-      {/* User Info Section */}
-      <Card variant="flat">
-        <Card.Title>User Information</Card.Title>
-        <Card.Text>Your account details and identity.</Card.Text>
-        <div className="mt-4 flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <span className="font-medium">Username:</span>
-            <span className="bg-subtle rounded-md px-3 py-1 font-mono text-sm">
-              {loaderData.username}
-            </span>
-          </div>
-        </div>
-      </Card>
-
-      {/* Settings Section */}
-      <Card variant="flat">
-        <Card.Title>Settings</Card.Title>
-        <Card.Text>Configure your API key, theme, and display name.</Card.Text>
-
-        {settingsFetcher.data?.success && (
-          <Notice variant="success" title="Settings Saved" className="mt-4">
-            Your settings have been updated successfully.
-          </Notice>
-        )}
-
-        {settingsFetcher.data?.error && (
-          <Notice variant="error" title="Error" className="mt-4">
-            {settingsFetcher.data.error}
-          </Notice>
-        )}
-
-        <settingsFetcher.Form method="POST" className="mt-6 flex flex-col gap-6">
-          <input type="hidden" name="action_id" value="update_settings" />
-
-          {/* Username */}
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium">Username</label>
-            <Text className="text-sm">Your administrator username for logging into Headplane.</Text>
-            <Input
-              name="username"
-              type="text"
-              placeholder="Enter username"
-              defaultValue={loaderData.settings.username}
-              required
-            />
-          </div>
-
-          {/* Display Name */}
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium">Display Name (Optional)</label>
-            <Text className="text-sm">
-              A friendly name to display in the UI. If not set, your username is shown.
-            </Text>
-            <Input
-              name="name"
-              type="text"
-              placeholder="Enter display name"
-              defaultValue={loaderData.settings.name}
-            />
-          </div>
-
-          {/* Avatar URL */}
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium">Avatar URL (Optional)</label>
-            <Text className="text-sm">
-              A profile picture URL (HTTPS only). Leave empty to use the default avatar.
-            </Text>
-            <Input
-              name="avatar"
-              type="url"
-              placeholder="https://example.com/avatar.png"
-              defaultValue={loaderData.settings.avatar}
-            />
-          </div>
-
-          {/* API Key */}
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium">Headscale API Key</label>
-            <Text className="text-sm">
-              Store your Headscale API key to avoid re-entering it at each login. The key is
-              encrypted at rest.
-            </Text>
-            <div className="relative">
-              <Input
-                name="api_key"
-                type={showApiKey ? "text" : "password"}
-                placeholder="Enter API key"
-                defaultValue={loaderData.settings.apiKey}
-                className="pr-12"
-              />
-              <button
-                type="button"
-                onClick={() => setShowApiKey(!showApiKey)}
-                className="text-muted hover:text-fg absolute top-1/2 right-3 -translate-y-1/2"
-              >
-                {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+      <div className="grid gap-8 md:grid-cols-2">
+        {/* User Info Section */}
+        <Card variant="flat" className="max-w-none">
+          <Card.Title>User Information</Card.Title>
+          <Card.Text>Your account details and identity.</Card.Text>
+          <div className="mt-4 flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <span className="font-medium">Username:</span>
+              <span className="bg-subtle rounded-md px-3 py-1 font-mono text-sm">
+                {loaderData.username}
+              </span>
             </div>
           </div>
+        </Card>
 
-          {/* Theme */}
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium">Theme</label>
-            <select
-              name="theme"
-              defaultValue={loaderData.settings.theme}
-              className="border-line-strong bg-surface rounded-md border px-3 py-2 text-sm"
-            >
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </div>
+        {/* Settings Section */}
+        <Card variant="flat" className="max-w-none">
+          <Card.Title>Settings</Card.Title>
+          <Card.Text>Configure your API key, theme, and display name.</Card.Text>
 
-          <Button pending={isSettingsSubmitting} type="submit" variant="heavy">
-            <Save className="mr-2 h-4 w-4" />
-            {isSettingsSubmitting ? "Saving..." : "Save Settings"}
-          </Button>
-        </settingsFetcher.Form>
-      </Card>
+          {settingsFetcher.data?.success && (
+            <Notice variant="success" title="Settings Saved" className="mt-4">
+              Your settings have been updated successfully.
+            </Notice>
+          )}
+
+          {settingsFetcher.data?.error && (
+            <Notice variant="error" title="Error" className="mt-4">
+              {settingsFetcher.data.error}
+            </Notice>
+          )}
+
+          <settingsFetcher.Form method="POST" className="mt-6 flex flex-col gap-6">
+            <input type="hidden" name="action_id" value="update_settings" />
+
+            {/* Username */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium">Username</label>
+              <Text className="text-sm">
+                Your administrator username for logging into Headplane.
+              </Text>
+              <Input
+                name="username"
+                type="text"
+                placeholder="Enter username"
+                defaultValue={loaderData.settings.username}
+                required
+              />
+            </div>
+
+            {/* Display Name */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium">Display Name (Optional)</label>
+              <Text className="text-sm">
+                A friendly name to display in the UI. If not set, your username is shown.
+              </Text>
+              <Input
+                name="name"
+                type="text"
+                placeholder="Enter display name"
+                defaultValue={loaderData.settings.name}
+              />
+            </div>
+
+            {/* Avatar URL */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium">Avatar URL (Optional)</label>
+              <Text className="text-sm">
+                A profile picture URL (HTTPS only). Leave empty to use the default avatar.
+              </Text>
+              <Input
+                name="avatar"
+                type="url"
+                placeholder="https://example.com/avatar.png"
+                defaultValue={loaderData.settings.avatar}
+              />
+            </div>
+
+            {/* API Key */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium">Headscale API Key</label>
+              <Text className="text-sm">
+                Store your Headscale API key to avoid re-entering it at each login. The key is
+                encrypted at rest.
+              </Text>
+              <div className="relative">
+                <Input
+                  name="api_key"
+                  type={showApiKey ? "text" : "password"}
+                  placeholder="Enter API key"
+                  defaultValue={loaderData.settings.apiKey}
+                  className="pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowApiKey(!showApiKey)}
+                  className="text-muted hover:text-fg absolute top-1/2 right-3 -translate-y-1/2"
+                >
+                  {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Theme */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium">Theme</label>
+              <select
+                name="theme"
+                defaultValue={loaderData.settings.theme}
+                className="border-line-strong bg-surface rounded-md border px-3 py-2 text-sm"
+              >
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </div>
+
+            <Button pending={isSettingsSubmitting} type="submit" variant="heavy">
+              <Save className="mr-2 h-4 w-4" />
+              {isSettingsSubmitting ? "Saving..." : "Save Settings"}
+            </Button>
+          </settingsFetcher.Form>
+        </Card>
+      </div>
 
       {/* Password Change Section */}
       <Card variant="flat">

@@ -11,6 +11,10 @@ import type { HeadplaneConfig } from "./config/config-schema";
 import { loadIntegration } from "./config/integration";
 import { createDbClient } from "./db/client.server";
 import { disabled, enabled, type Feature } from "./feature";
+import {
+  applyHeadplaneSettingsToConfig,
+  createHeadplaneSettingsService,
+} from "./headplane-settings";
 import { createHeadscale, type HeadscaleClient } from "./headscale/api";
 import { loadHeadscaleConfig } from "./headscale/config-loader";
 import {
@@ -33,6 +37,7 @@ export const appConfigContext = createContext<AppContext["config"]>();
 export const auditContext = createContext<AppContext["audit"]>();
 export const authContext = createContext<AppContext["auth"]>();
 export const dbContext = createContext<AppContext["db"]>();
+export const headplaneSettingsContext = createContext<AppContext["headplaneSettings"]>();
 export const headscaleContext = createContext<AppContext["headscale"]>();
 export const headscaleApiKeyContext = createContext<AppContext["headscaleApiKey"]>();
 export const headscaleConfigContext = createContext<AppContext["hs"]>();
@@ -46,6 +51,9 @@ export const requestApiContext = createContext<AppContext["apiForRequest"]>();
 
 export async function createAppContext(config: HeadplaneConfig) {
   const db = await createDbClient(join(config.server.data_path, "hp_persist.db"));
+  const headplaneSettings = createHeadplaneSettingsService(db);
+  const headplaneSettingsRow = await headplaneSettings.get();
+  applyHeadplaneSettingsToConfig(config, headplaneSettingsRow);
   const annotations = createAnnotationService(db);
   const rejectedRoutes = createRejectedRouteService(db);
   const audit = createAuditService(db);
@@ -146,6 +154,7 @@ export async function createAppContext(config: HeadplaneConfig) {
   return {
     config,
     db,
+    headplaneSettings,
     annotations,
     audit,
     jwtAuth,
@@ -209,6 +218,7 @@ export function createRouterContext(ctx: AppContext) {
   context.set(auditContext, ctx.audit);
   context.set(authContext, ctx.auth);
   context.set(dbContext, ctx.db);
+  context.set(headplaneSettingsContext, ctx.headplaneSettings);
   context.set(jwtAuthContext, ctx.jwtAuth);
   context.set(headscaleContext, ctx.headscale);
   context.set(headscaleApiKeyContext, ctx.headscaleApiKey);

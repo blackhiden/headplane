@@ -116,3 +116,14 @@ export const rejectedRoutes = sqliteTable(
 
 export type RejectedRouteRecord = typeof rejectedRoutes.$inferSelect;
 export type RejectedRouteInsert = typeof rejectedRoutes.$inferInsert;
+
+export const headplaneSettings = sqliteTable("headplane_settings", {
+  id: integer("id").primaryKey(),
+  username: text("username"),
+  name: text("name"),
+  avatar: text("avatar"),
+  theme: text("theme").notNull().default("light"),
+});
+
+export type HeadplaneSettingsRecord = typeof headplaneSettings.$inferSelect;
+export type HeadplaneSettingsInsert = typeof headplaneSettings.$inferInsert;
