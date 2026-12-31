@@ -55,7 +55,9 @@ for file in \
   "app/layout/pending-routes.tsx" \
   "app/types/PendingRoute.ts" \
   "app/server/rejected-routes.ts" \
+  "app/server/headplane-settings.ts" \
   "drizzle/20261221000000_add_rejected_routes/migration.sql" \
+  "drizzle/20261231000000_add_headplane_settings/migration.sql" \
   "drizzle/20261218000000_add_resource_annotations/migration.sql" \
   "drizzle/20261220000000_add_user_profile_annotations/migration.sql" \
   "CODE_GRAPH.md" \
@@ -275,6 +277,35 @@ else
   fail "Context is missing pending routes resource or rejected routes ($CONTEXT_ROUTES)"
 fi
 
+# 3i. Profile settings persistence
+SETTINGS_SERVICE="app/server/headplane-settings.ts"
+if grep -q "createHeadplaneSettingsService" "$SETTINGS_SERVICE" && grep -q "resolveHeadplaneSettings" "$SETTINGS_SERVICE" && grep -q "applyHeadplaneSettingsToConfig" "$SETTINGS_SERVICE"; then
+  pass "Profile settings service persists settings with config fallback ($SETTINGS_SERVICE)"
+else
+  fail "Profile settings service is missing persistence or fallback ($SETTINGS_SERVICE)"
+fi
+
+CONTEXT_SETTINGS="app/server/context.ts"
+if grep -q "headplaneSettingsContext" "$CONTEXT_SETTINGS" && grep -q "createHeadplaneSettingsService" "$CONTEXT_SETTINGS"; then
+  pass "Context exposes headplaneSettingsContext ($CONTEXT_SETTINGS)"
+else
+  fail "Context is missing headplaneSettingsContext ($CONTEXT_SETTINGS)"
+fi
+
+SETTINGS_ROUTE="app/routes/api/v1/headplane-settings.ts"
+if grep -q "parseHeadplaneSettingsUpdate" "$SETTINGS_ROUTE" && grep -q "resolveHeadplaneSettings" "$SETTINGS_ROUTE"; then
+  pass "Settings API route reads and writes the database ($SETTINGS_ROUTE)"
+else
+  fail "Settings API route is missing database read/write ($SETTINGS_ROUTE)"
+fi
+
+PROFILE_ROUTE="app/routes/settings/profile.tsx"
+if grep -q "headplaneSettingsContext" "$PROFILE_ROUTE" && grep -q "lg:grid-cols-3" "$PROFILE_ROUTE"; then
+  pass "Profile settings page uses the settings service and 3-column layout ($PROFILE_ROUTE)"
+else
+  fail "Profile settings page is missing the settings service or 3-column layout ($PROFILE_ROUTE)"
+fi
+
 # 4. Check Build Defines (vite.config.ts)
 VITE_CONFIG="vite.config.ts"
 if grep -q "__COMMIT_HASH__" "$VITE_CONFIG" && grep -q "__BUILD_TIME__" "$VITE_CONFIG"; then
@@ -317,6 +348,7 @@ if [ -f "$PRESERVATION_DOC" ]; then
       "custom-groups-notes|resource_annotations;resolveMachineAnnotation;update_metadata;edit-user.tsx;display_name;20261220000000_add_user_profile_annotations"
       "pending-registrations|app/routes/api/registrations.ts;app/layout/pending-registrations.tsx;pendingRegistrationsResource;Incoming authentication;v1/auth/pending;app/routes/util/live.ts;app/utils/live-data.tsx;Sending SSE event;needsRevalidateRef"
       "pending-routes|app/routes/api/routes.ts;app/layout/pending-routes.tsx;pendingRoutesResource;Incoming route advertisement;v1/node/routes/pending;rejected_routes;machine.route_reject"
+      "profile-settings|app/server/headplane-settings.ts;headplane_settings;resolveHeadplaneSettings;20261231000000_add_headplane_settings;headplaneSettingsContext"
     )
 
     for entry in "${feature_entries[@]}"; do

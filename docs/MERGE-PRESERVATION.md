@@ -604,6 +604,46 @@ user-facing documentation.
 
 <!-- HEADPLANE-FORK-FEATURE:END pending-routes -->
 
+<!-- HEADPLANE-FORK-FEATURE:START profile-settings -->
+
+### 14. Profile Settings Persistence (`app/server/headplane-settings.ts`)
+
+**Status:** Critical fork feature — DO NOT REMOVE
+
+The Profile Settings page stores the local administrator's profile settings
+(username, display name, avatar, and theme) in Headplane's own database instead
+of writing `config.yaml`, so settings can be changed when the config file is
+read-only. On startup Headplane reads the stored values and falls back to the
+config file for any value that has not been saved.
+
+- **Location & Key Files:**
+  - `app/server/headplane-settings.ts` — `createHeadplaneSettingsService`
+    (single-row `headplane_settings` get/save), `resolveHeadplaneSettings`
+    (database value wins, config file value as fallback),
+    `parseHeadplaneSettingsUpdate` (validation), and
+    `applyHeadplaneSettingsToConfig` (startup merge into `config.user`).
+  - `app/server/db/schema.ts` — `headplaneSettings` table definition.
+  - `drizzle/20261231000000_add_headplane_settings/migration.sql` — creates the
+    single-row `headplane_settings` table (`id = 1`).
+  - `app/server/context.ts` — creates the service, reads the settings row at
+    startup and overlays it onto `config.user`, and exposes
+    `headplaneSettingsContext`.
+  - `app/routes/api/v1/headplane-settings.ts` — `GET` resolves database-first
+    with config-file fallback; `POST` validates and saves to the database.
+  - `app/routes/settings/profile.tsx` — Profile Settings page; loader/action use
+    the settings service directly and the three cards (User Information,
+    Settings, Change Password) render in a single row of three equal columns at
+    `lg` (`lg:grid-cols-3`).
+  - `tests/unit/server/headplane-settings.test.ts` — service and fallback tests.
+- **Protection:** `pnpm run check:fork` verifies the service, schema, migration,
+  context wiring, and route tokens.
+- **Restoration:** If removed, restore the files above from the last known good
+  commit and re-apply the `app/server/context.ts` and `app/routes.ts` wiring.
+
+See `SCHEMA.md` (table 8) and `CHANGELOG.md` for documentation.
+
+<!-- HEADPLANE-FORK-FEATURE:END profile-settings -->
+
 ## Merge Preservation Strategy
 
 ### Before Merging
