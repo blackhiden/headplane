@@ -143,9 +143,9 @@ export default function Page({ loaderData, actionData }: Route.ComponentProps) {
         </Notice>
       )}
 
-      <div className="grid gap-8 md:grid-cols-2">
+      <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.5fr)]">
         {/* User Info Section */}
-        <Card variant="flat" className="max-w-none">
+        <Card variant="flat">
           <Card.Title>User Information</Card.Title>
           <Card.Text>Your account details and identity.</Card.Text>
           <div className="mt-4 flex flex-col gap-2">
@@ -265,98 +265,106 @@ export default function Page({ loaderData, actionData }: Route.ComponentProps) {
             </Button>
           </settingsFetcher.Form>
         </Card>
+
+        {/* Password Change Section */}
+        <Card variant="flat" className="max-w-none">
+          <Card.Title>Change Password</Card.Title>
+          <Card.Text>Update your Headplane login password.</Card.Text>
+
+          {passwordFetcher.data?.success && (
+            <Notice variant="success" title="Password Changed" className="mt-4">
+              {passwordFetcher.data.message || "Your password has been changed successfully."}
+            </Notice>
+          )}
+
+          {passwordFetcher.data?.error && (
+            <Notice variant="error" title="Error" className="mt-4">
+              {passwordFetcher.data.error}
+            </Notice>
+          )}
+
+          <passwordFetcher.Form method="POST" className="mt-6 flex flex-col gap-6">
+            <input type="hidden" name="action_id" value="change_password" />
+
+            {/* Current Password */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium">Current Password</label>
+              <div className="relative">
+                <Input
+                  name="current_password"
+                  type={showCurrentPassword ? "text" : "password"}
+                  placeholder="Enter current password"
+                  required
+                  className="pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                  className="text-muted hover:text-fg absolute top-1/2 right-3 -translate-y-1/2"
+                >
+                  {showCurrentPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* New Password */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium">New Password</label>
+              <div className="relative">
+                <Input
+                  name="new_password"
+                  type={showNewPassword ? "text" : "password"}
+                  placeholder="Enter new password"
+                  required
+                  minLength={8}
+                  className="pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword(!showNewPassword)}
+                  className="text-muted hover:text-fg absolute top-1/2 right-3 -translate-y-1/2"
+                >
+                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Confirm Password */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium">Confirm New Password</label>
+              <div className="relative">
+                <Input
+                  name="confirm_password"
+                  type={showConfirmPassword ? "text" : "password"}
+                  placeholder="Confirm new password"
+                  required
+                  minLength={8}
+                  className="pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="text-muted hover:text-fg absolute top-1/2 right-3 -translate-y-1/2"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <Button pending={isPasswordSubmitting} type="submit" variant="heavy">
+              {isPasswordSubmitting ? "Changing Password..." : "Change Password"}
+            </Button>
+          </passwordFetcher.Form>
+        </Card>
       </div>
-
-      {/* Password Change Section */}
-      <Card variant="flat">
-        <Card.Title>Change Password</Card.Title>
-        <Card.Text>Update your Headplane login password.</Card.Text>
-
-        {passwordFetcher.data?.success && (
-          <Notice variant="success" title="Password Changed" className="mt-4">
-            {passwordFetcher.data.message || "Your password has been changed successfully."}
-          </Notice>
-        )}
-
-        {passwordFetcher.data?.error && (
-          <Notice variant="error" title="Error" className="mt-4">
-            {passwordFetcher.data.error}
-          </Notice>
-        )}
-
-        <passwordFetcher.Form method="POST" className="mt-6 flex flex-col gap-6">
-          <input type="hidden" name="action_id" value="change_password" />
-
-          {/* Current Password */}
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium">Current Password</label>
-            <div className="relative">
-              <Input
-                name="current_password"
-                type={showCurrentPassword ? "text" : "password"}
-                placeholder="Enter current password"
-                required
-                className="pr-12"
-              />
-              <button
-                type="button"
-                onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                className="text-muted hover:text-fg absolute top-1/2 right-3 -translate-y-1/2"
-              >
-                {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          {/* New Password */}
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium">New Password</label>
-            <div className="relative">
-              <Input
-                name="new_password"
-                type={showNewPassword ? "text" : "password"}
-                placeholder="Enter new password"
-                required
-                minLength={8}
-                className="pr-12"
-              />
-              <button
-                type="button"
-                onClick={() => setShowNewPassword(!showNewPassword)}
-                className="text-muted hover:text-fg absolute top-1/2 right-3 -translate-y-1/2"
-              >
-                {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Confirm Password */}
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium">Confirm New Password</label>
-            <div className="relative">
-              <Input
-                name="confirm_password"
-                type={showConfirmPassword ? "text" : "password"}
-                placeholder="Confirm new password"
-                required
-                minLength={8}
-                className="pr-12"
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="text-muted hover:text-fg absolute top-1/2 right-3 -translate-y-1/2"
-              >
-                {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          <Button pending={isPasswordSubmitting} type="submit" variant="heavy">
-            {isPasswordSubmitting ? "Changing Password..." : "Change Password"}
-          </Button>
-        </passwordFetcher.Form>
-      </Card>
     </div>
   );
 }
