@@ -131,7 +131,7 @@ export default function Page({ loaderData, actionData }: Route.ComponentProps) {
   const isPasswordSubmitting = passwordFetcher.state !== "idle";
 
   return (
-    <div className="flex max-w-(--breakpoint-lg) flex-col gap-8">
+    <div className="flex w-full flex-col gap-8">
       <div className="flex w-full flex-col sm:w-2/3">
         <Title>Profile Settings</Title>
         <Text>Manage your personal settings, API key, theme preferences, and password.</Text>
@@ -143,9 +143,9 @@ export default function Page({ loaderData, actionData }: Route.ComponentProps) {
         </Notice>
       )}
 
-      <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.5fr)]">
+      <div className="grid gap-8 lg:grid-cols-3">
         {/* User Info Section */}
-        <Card variant="flat">
+        <Card variant="flat" className="max-w-none">
           <Card.Title>User Information</Card.Title>
           <Card.Text>Your account details and identity.</Card.Text>
           <div className="mt-4 flex flex-col gap-2">
