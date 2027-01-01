@@ -31,4 +31,8 @@ export interface Machine {
   approvedRoutes: string[];
   availableRoutes: string[];
   subnetRoutes: string[];
+
+  // Filled from the Headscale v0 node list when the server supports it.
+  clientVersion?: string;
+  os?: string;
 }

@@ -35,10 +35,23 @@ export function mapNodes(
       ),
     } satisfies PopulatedNode["customRouting"];
 
+    const statsInfo = stats?.[node.nodeKey];
+    const hasClientInfo = Boolean(node.clientVersion || node.os);
+    const hostInfo =
+      statsInfo || hasClientInfo
+        ? {
+            ...statsInfo,
+            ...(statsInfo?.IPNVersion || !node.clientVersion
+              ? {}
+              : { IPNVersion: node.clientVersion }),
+            ...(statsInfo?.OS || !node.os ? {} : { OS: node.os }),
+          }
+        : undefined;
+
     return {
       ...node,
       routes: Array.from(new Set(node.availableRoutes)),
-      hostInfo: stats?.[node.nodeKey],
+      hostInfo,
       customRouting,
       expired: isNoExpiry(node.expiry) ? false : new Date(node.expiry!).getTime() < Date.now(),
     };

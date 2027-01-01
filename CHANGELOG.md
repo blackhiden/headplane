@@ -19,6 +19,7 @@
 
 ## Fixes
 
+- Machine versions no longer show **Unknown** on Headscale servers that trim peer hostinfo. Headplane reads each node's version and OS from the Headscale v0 node API when available and falls back to the agent's hostinfo on older servers.
 - The Profile Settings page now loads and saves settings instead of showing "Failed to connect to server".
 - The agent page no longer shows a giant grey circle where the status dot belongs. The dot had lost its size and stretched across the row, pushing the status text off the page. The machine detail page's status dot is small again too.
 - When the agent cannot join the tailnet, the agent page now says why instead of only "Agent process closed unexpectedly". A policy that doesn't list the agent's tag in `tagOwners` is reported before the agent starts, since Headscale refuses its pre-auth key.

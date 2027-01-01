@@ -52,14 +52,64 @@ export function makeNodeApi(
     return { ...raw, preAuthKey, tags } as Machine;
   }
 
+  interface ClientInfo {
+    clientVersion: string;
+    os: string;
+  }
+
+  async function fetchClientInfo(): Promise<Map<string, ClientInfo>> {
+    const info = new Map<string, ClientInfo>();
+    let pageToken: string | undefined;
+
+    do {
+      const page = await transport.request<{
+        nodes?: Array<{ nodeKey?: string; clientVersion?: string; os?: string }>;
+        nextPageToken?: string;
+      }>({
+        method: "GET",
+        path: "headscale/v0/nodes",
+        apiKey,
+        query: { pageSize: 1000, ...(pageToken ? { pageToken } : {}) },
+      });
+
+      for (const node of page.nodes ?? []) {
+        if (node.nodeKey) {
+          info.set(node.nodeKey, {
+            clientVersion: node.clientVersion ?? "",
+            os: node.os ?? "",
+          });
+        }
+      }
+
+      pageToken = page.nextPageToken || undefined;
+    } while (pageToken);
+
+    return info;
+  }
+
   const api: NodeApi = {
     list: async () => {
-      const { nodes } = await transport.request<{ nodes: RawMachine[] }>({
-        method: "GET",
-        path: "v1/node",
-        apiKey,
+      const [{ nodes }, clientInfo] = await Promise.all([
+        transport.request<{ nodes: RawMachine[] }>({
+          method: "GET",
+          path: "v1/node",
+          apiKey,
+        }),
+        capabilities.nodeClientInfoSupported
+          ? fetchClientInfo().catch(() => new Map<string, ClientInfo>())
+          : Promise.resolve(new Map<string, ClientInfo>()),
+      ]);
+
+      return nodes.map((raw) => {
+        const node = normalize(raw);
+        const info = clientInfo.get(node.nodeKey);
+        if (!info) return node;
+        return {
+          ...node,
+          clientVersion: info.clientVersion || node.clientVersion,
+          os: info.os || node.os,
+        };
       });
-      return nodes.map(normalize);
     },
     get: async (id) => {
       const { node } = await transport.request<{ node: RawMachine }>({

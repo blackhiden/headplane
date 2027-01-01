@@ -256,10 +256,10 @@ export default function Page({
             tooltip="Published by the machine's operating system and used as the default machine name."
             value={node.name}
           />
-          {stats ? (
+          {node.hostInfo ? (
             <>
-              <Attribute name="OS" value={getOSInfo(stats)} />
-              <Attribute isMono name="Tailscale version" value={getTSVersion(stats)} />
+              <Attribute name="OS" value={getOSInfo(node.hostInfo)} />
+              <Attribute isMono name="Tailscale version" value={getTSVersion(node.hostInfo)} />
             </>
           ) : undefined}
           <Attribute name="Created" value={new Date(node.createdAt).toLocaleString()} />

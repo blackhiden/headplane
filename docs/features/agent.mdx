@@ -11,8 +11,9 @@ import agentDark from "../assets/agent-dark.png";
 # Headplane Agent
 
 The Headplane Agent is a small Tailscale node that Headplane runs on the
-tailnet. Headscale's API doesn't report which Tailscale version or OS a machine
-runs, so the agent reads them from its view of the network, every three minutes
+tailnet. On Headscale servers with the v0 node API, Headplane reads each
+machine's Tailscale version and OS from the API. Older servers don't report
+them, so the agent reads them from its view of the network, every three minutes
 by default. [Browser SSH](/features/ssh) needs it too.
 
 <Figure

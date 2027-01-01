@@ -75,6 +75,13 @@ export interface Capabilities {
    * advertisements waiting for an administrator. Fork-only.
    */
   readonly pendingRoutesSupported: boolean;
+
+  /**
+   * The server exposes `GET /api/headscale/v0/nodes`, which reports each
+   * node's `clientVersion` and `os`. The legacy v1 node API does not, and
+   * Headscale no longer sends peer versions in the map's hostinfo.
+   */
+  readonly nodeClientInfoSupported: boolean;
 }
 
 export function capabilitiesFor(version: ServerVersion): Capabilities {
@@ -88,5 +95,7 @@ export function capabilitiesFor(version: ServerVersion): Capabilities {
     signInCanRequireVerifiedEmail: gte(version, "0.28.0"),
     pendingRegistrationsSupported: version.unknown || version.major >= 1,
     pendingRoutesSupported: version.unknown || version.major >= 1,
+    nodeClientInfoSupported:
+      version.unknown || gte(version, "1.1.8") || (version.major === 0 && gte(version, "0.30.0")),
   };
 }
