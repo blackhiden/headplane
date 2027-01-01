@@ -17,6 +17,7 @@ export const KEY_EXPIRY_DAYS = 180;
 export interface NodeApi {
   list(): Promise<Machine[]>;
   get(id: string): Promise<Machine>;
+  approve(id: string, approved?: boolean): Promise<void>;
   delete(id: string): Promise<void>;
   register(user: string, key: string): Promise<Machine>;
   approveRoutes(id: string, routes: string[]): Promise<void>;
@@ -134,6 +135,14 @@ export function makeNodeApi(
         apiKey,
       });
       return normalize(node);
+    },
+    approve: async (id, approved = true) => {
+      await transport.request({
+        method: "PUT",
+        path: `headscale/v0/nodes/${id}/approval`,
+        apiKey,
+        body: { approved },
+      });
     },
     delete: async (id) => {
       await transport.request({ method: "DELETE", path: `v1/node/${id}`, apiKey });

@@ -207,6 +207,46 @@ export const machineAction = createAction({
         return ok(`${nodes.length} ${nodes.length === 1 ? "machine" : "machines"} expired`);
       },
     },
+    batch_approve: {
+      capability: Capabilities.write_machines,
+      fields: { node_ids: nodeIds },
+      async handler(input, { api, capabilities, requireNode, refresh }) {
+        if (!capabilities.nodeApprovalSupported) {
+          throw new ActionError(
+            "Approving machines needs a Headscale version with the v0 node approval endpoint.",
+          );
+        }
+
+        const nodes = await Promise.all(input.node_ids.map((id) => requireNode(id)));
+        const pending = nodes.filter((node) => node.approved === false);
+        await Promise.all(pending.map((node) => api.nodes.approve(node.id, true)));
+        await refresh();
+        return ok(`${pending.length} ${pending.length === 1 ? "machine" : "machines"} approved`);
+      },
+    },
+    batch_approve_routes: {
+      capability: Capabilities.write_machines,
+      fields: { node_ids: nodeIds },
+      async handler(input, { api, requireNode, refresh }) {
+        const nodes = await Promise.all(input.node_ids.map((id) => requireNode(id)));
+        let updated = 0;
+        for (const node of nodes) {
+          const waiting = node.availableRoutes.filter(
+            (route) => !node.approvedRoutes.includes(route),
+          );
+          if (waiting.length === 0) {
+            continue;
+          }
+
+          await api.nodes.approveRoutes(node.id, [
+            ...new Set([...node.approvedRoutes, ...waiting]),
+          ]);
+          updated++;
+        }
+        await refresh();
+        return ok(`Routes approved on ${updated} ${updated === 1 ? "machine" : "machines"}`);
+      },
+    },
     batch_delete: {
       fields: { node_ids: nodeIds },
       async handler(input, { api, annotations, requireNode, refresh }) {

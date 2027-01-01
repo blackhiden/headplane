@@ -82,6 +82,13 @@ export interface Capabilities {
    * Headscale no longer sends peer versions in the map's hostinfo.
    */
   readonly nodeClientInfoSupported: boolean;
+
+  /**
+   * The server exposes the Headscale v0 node approval endpoint
+   * (`PUT /api/headscale/v0/nodes/{id}/approval`), which the node list's
+   * `approved` field comes from.
+   */
+  readonly nodeApprovalSupported: boolean;
 }
 
 export function capabilitiesFor(version: ServerVersion): Capabilities {
@@ -96,6 +103,8 @@ export function capabilitiesFor(version: ServerVersion): Capabilities {
     pendingRegistrationsSupported: version.unknown || version.major >= 1,
     pendingRoutesSupported: version.unknown || version.major >= 1,
     nodeClientInfoSupported:
+      version.unknown || gte(version, "1.1.8") || (version.major === 0 && gte(version, "0.30.0")),
+    nodeApprovalSupported:
       version.unknown || gte(version, "1.1.8") || (version.major === 0 && gte(version, "0.30.0")),
   };
 }

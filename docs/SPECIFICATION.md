@@ -80,6 +80,14 @@ functionality of the official Tailscale admin console.
   can be exported as CSV or JSON (owner, addresses, OS, version, tags, routes,
   custom groups, note, last seen), and a machine page can copy a non-secret
   diagnostic summary (version, OS, expiry, routes, problems, endpoints).
+- **FR-2.12**: The Machines bulk selection can approve unapproved machines and
+  approve every advertised subnet and exit route on the selected machines,
+  alongside the existing bulk expire, delete, and tag actions. Approving a
+  machine requires the Headscale v0 node approval endpoint.
+- **FR-2.13**: The Access Control page has a read-only Cleanup report listing
+  machines using undeclared tags, tags with no owner, unused groups, and
+  machines with no expiry, with links to the machine pages and the Tags &
+  Groups editor.
 
 ### FR-3: Users
 
@@ -101,6 +109,10 @@ functionality of the official Tailscale admin console.
   a structured editor for rules, tags, and groups, with a raw-text fallback.
 - **FR-4.2**: ACL edits must validate before applying and clearly surface
   errors from Headscale.
+- **FR-4.3**: Every saved ACL policy version is stored in Headplane's SQLite
+  database with a timestamp and optional note. The History tab lists versions,
+  compares a version with the current policy, and restores a previous version;
+  a restore is recorded as a new history entry.
 
 ### FR-5: DNS Management
 
@@ -157,6 +169,29 @@ functionality of the official Tailscale admin console.
   at `/admin/api/update-check`, which forwards all query parameters to
   Headscale's `/api/v1/update-check` endpoint. The browser never talks to
   Headscale directly, keeping the internal Headscale URL private.
+
+### FR-11: Notifications and reminders
+
+- **FR-11.1**: When `notifications.enabled` is true and a URL is configured,
+  Headplane sends a message when a pending registration or pending route
+  appears, driven by the existing live-store event stream.
+- **FR-11.2**: With `notifications.reminders` enabled, a scheduled check sends
+  reminders for nodes expiring within `notifications.expiry_days` and for
+  nodes whose Tailscale client reports an available update.
+- **FR-11.3**: Messages support a generic JSON webhook, ntfy, and Discord
+  webhook payloads. Each pending item or node state is sent once and tracked
+  in the `notification_state` table so restarts do not repeat it.
+- **FR-11.4**: Notification failures are logged and never break the server or
+  the live store.
+
+### FR-12: Public status page
+
+- **FR-12.1**: When `status_page.enabled` is true and `status_page.token` is
+  set, `GET /status/<token>` serves a read-only page without a session. A
+  missing or wrong token returns 404.
+- **FR-12.2**: The page shows only aggregate data: node count, online count,
+  expired and expiring-soon counts, Headscale version and health, and DERP
+  region and relay counts. It never shows device names, addresses, or keys.
 
 ### NFR-1: Compatibility
 

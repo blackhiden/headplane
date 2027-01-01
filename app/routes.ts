@@ -19,6 +19,9 @@ export default [
   ]),
   ...prefix("/events", [route("/live", "routes/util/live.ts")]),
 
+  // Public, read-only status page (token-gated, no session required)
+  route("/status/:token", "routes/status/page.tsx"),
+
   // Authentication Routes
   route("/login", "routes/auth/login/page.tsx"),
   route("/logout", "routes/auth/logout.ts"),

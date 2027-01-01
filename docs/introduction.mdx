@@ -33,7 +33,9 @@ Headplane manages:
   review Tailscale versions and operating systems, export the inventory, and
   copy a diagnostic summary.
 - **Users and auth keys**, including what each person can do in Headplane
-- **Access control**: edit the ACL policy visually or as a file
+- **Access control**: edit the ACL policy visually or as a file, keep a
+  version history with compare and restore, and review a cleanup report for
+  undeclared tags, ownerless tags, unused groups, and machines without expiry
 - **DNS**: the tailnet name, Magic DNS, nameservers, search domains and records
 
 <Figure
@@ -57,6 +59,10 @@ It also adds features Headscale doesn't have:
 - **Browser SSH** into any machine on the tailnet, with no client installed
 - **The Headplane Agent**, which shows each machine's Tailscale version, OS and
   connectivity
+- **Notifications** for pending approvals and node expiry or update reminders,
+  sent to a webhook, ntfy, or Discord
+- **A read-only public status page** at `/status/<token>` with aggregate
+  tailnet health
 
 <Figure
   alt="Machine management in Headplane"

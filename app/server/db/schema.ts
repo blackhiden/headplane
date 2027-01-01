@@ -127,3 +127,25 @@ export const headplaneSettings = sqliteTable("headplane_settings", {
 
 export type HeadplaneSettingsRecord = typeof headplaneSettings.$inferSelect;
 export type HeadplaneSettingsInsert = typeof headplaneSettings.$inferInsert;
+
+export const policyHistory = sqliteTable("policy_history", {
+  id: text("id").primaryKey(),
+  policy: text("policy").notNull(),
+  note: text("note"),
+  created_at: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .$default(() => new Date()),
+});
+
+export type PolicyHistoryRecord = typeof policyHistory.$inferSelect;
+export type PolicyHistoryInsert = typeof policyHistory.$inferInsert;
+
+export const notificationState = sqliteTable("notification_state", {
+  key: text("key").primaryKey(),
+  notified_at: integer("notified_at", { mode: "timestamp" })
+    .notNull()
+    .$default(() => new Date()),
+});
+
+export type NotificationStateRecord = typeof notificationState.$inferSelect;
+export type NotificationStateInsert = typeof notificationState.$inferInsert;

@@ -694,6 +694,68 @@ See `docs/SPECIFICATION.md` (FR-2.11) and `CHANGELOG.md` for documentation.
 
 <!-- HEADPLANE-FORK-FEATURE:END machine-attention -->
 
+<!-- HEADPLANE-FORK-FEATURE:START medium-value-lightweight -->
+
+### 16. Policy History, Notifications, Status Page, Bulk Actions, and Cleanup
+
+**Status:** Critical fork feature — DO NOT REMOVE
+
+The "medium value, still lightweight" Headplane features: ACL policy history and
+rollback, pending-approval and node-reminder notifications, a token-gated public
+status page, bulk machine approve/route-approve actions, and a read-only cleanup
+report.
+
+- **Location & Key Files:**
+  - `app/server/policy-history.ts` — `createPolicyHistoryService` over the
+    `policy_history` table (record, list, get; keeps the newest 200 entries).
+  - `drizzle/20270101000000_add_policy_history/migration.sql` — creates
+    `policy_history`.
+  - `app/routes/acls/acl-action.ts` — records every saved policy version with
+    its optional note and adds the `restore` intent.
+  - `app/routes/acls/acl-loader.ts` — loads history and the cleanup report.
+  - `app/routes/acls/components/policy-history.tsx` — History tab with compare
+    and restore.
+  - `app/routes/acls/components/cleanup-report.tsx` — Cleanup tab.
+  - `app/utils/cleanup.ts` — `buildCleanupReport` (undeclared tags, tags with no
+    owner, unused groups, machines without expiry).
+  - `app/server/notifications.ts` — `createNotificationService`,
+    `collectNodeReminders`, `buildNotificationRequest`; subscribes to the live
+    store for pending registrations/routes and runs the reminder interval.
+  - `drizzle/20270101000001_add_notification_state/migration.sql` — creates
+    `notification_state` for deduplication.
+  - `app/server/status-page.ts` — `isStatusTokenValid` (constant-time compare).
+  - `app/utils/status-page.ts` — `buildStatusSummary` (aggregate only).
+  - `app/routes/status/page.tsx` — public `/status/:token` route.
+  - `app/server/headscale/api/resources/nodes.ts` — `approve()` via
+    `PUT /api/headscale/v0/nodes/{id}/approval`.
+  - `app/server/headscale/api/capabilities.ts` — `nodeApprovalSupported`.
+  - `app/routes/machines/machine-actions.ts` — `batch_approve` and
+    `batch_approve_routes` intents.
+  - `app/routes/machines/components/bulk-actions.tsx` — Approve and Approve
+    routes bulk actions.
+  - `app/server/config/config-schema.ts` — `notifications` and `status_page`
+    sections.
+  - `app/server/context.ts` — `policyHistoryContext`, `notificationsContext`,
+    service creation, start and dispose wiring.
+  - `app/routes.ts` — registers `/status/:token`.
+  - `tests/unit/server/policy-history.test.ts`,
+    `tests/unit/server/notifications.test.ts`,
+    `tests/unit/utils/status-page.test.ts`, `tests/unit/utils/cleanup.test.ts`,
+    `tests/unit/headscale/routes-api.test.ts`,
+    `tests/component/bulk-actions.test.tsx`.
+- **Protection:** `pnpm run check:fork` verifies the files above, the ACL
+  history/cleanup wiring, the bulk approve intents, the status route, and the
+  notification service wiring.
+- **Restoration:** If removed, restore the files above from the last known good
+  commit and re-apply the `app/server/context.ts`, `app/routes.ts`,
+  `app/routes/acls/overview.tsx`, `app/routes/machines/overview.tsx`, and
+  `app/server/db/schema.ts` wiring.
+
+See `docs/SPECIFICATION.md` (FR-2.12, FR-2.13, FR-4.3, FR-11, FR-12),
+`SCHEMA.md` (tables 9 and 10), and `CHANGELOG.md` for documentation.
+
+<!-- HEADPLANE-FORK-FEATURE:END medium-value-lightweight -->
+
 ## Merge Preservation Strategy
 
 ### Before Merging

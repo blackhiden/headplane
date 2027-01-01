@@ -142,6 +142,32 @@ Stores the single local administrator's profile settings edited from the Profile
 
 ---
 
+### 9. `policy_history` Table
+
+Stores every ACL policy version saved from Headplane so it can be compared and
+restored. The newest 200 entries are kept.
+
+| Column       | Type      | Nullable | Description                         |
+| ------------ | --------- | -------- | ----------------------------------- |
+| `id`         | `TEXT`    | No       | Primary key (ULID)                  |
+| `policy`     | `TEXT`    | No       | The saved HuJSON policy text        |
+| `note`       | `TEXT`    | Yes      | Optional note, or `NULL` when empty |
+| `created_at` | `INTEGER` | No       | When the version was saved          |
+
+---
+
+### 10. `notification_state` Table
+
+Tracks pending items and node reminder states that have already been sent, so
+notifications are not repeated after a restart.
+
+| Column        | Type      | Nullable | Description                                           |
+| ------------- | --------- | -------- | ----------------------------------------------------- |
+| `key`         | `TEXT`    | No       | Primary key; hashed pending ID or node reminder state |
+| `notified_at` | `INTEGER` | No       | When the notification was sent                        |
+
+---
+
 ## Configuration Schema (`app/server/config/config-schema.ts`)
 
 Headplane configuration is defined in YAML (`config.yaml`) and validated using ArkType.
@@ -157,3 +183,14 @@ Headplane configuration is defined in YAML (`config.yaml`) and validated using A
   - `avatar` (`string?`): Optional HTTPS URL or local path for avatar image.
 - **`oidc`**: OpenID Connect single sign-on settings (disabled when `user` is configured).
 - **`integration`**: Optional third-party integrations (e.g., Proxmox, Kubernetes).
+- **`notifications`**: Optional outbound notifications.
+  - `enabled` (`boolean`, default `false`): Send notifications.
+  - `provider` (`'generic' | 'ntfy' | 'discord'`, default `'generic'`): Payload format.
+  - `url` (`string?`): Webhook or ntfy topic URL. Required for notifications to send.
+  - `events` (`string[]?`): Subset of `pending_registration`, `pending_route`, `expiring_node`, `outdated_node`; all when omitted.
+  - `reminders` (`boolean`, default `false`): Run the scheduled expiry/update check.
+  - `expiry_days` (`integer`, default `7`): Days before expiry to remind.
+  - `reminder_interval_hours` (`integer`, default `6`): Reminder check interval.
+- **`status_page`**: Optional read-only public status page.
+  - `enabled` (`boolean`, default `false`): Serve `/status/<token>`.
+  - `token` (`string?`): Unlisted path token; a missing or wrong token returns 404.

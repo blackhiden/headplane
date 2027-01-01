@@ -65,6 +65,47 @@ including when it is unset, missing, blocked by CORS, or invalid, it displays
 the standard user icon instead. Use a same-origin path or an image host that
 allows the browser to fetch the image from your Headplane origin.
 
+## Notifications
+
+Headplane can send a message when a pending registration or pending route
+appears, and optionally remind you about nodes that are expiring soon or need a
+Tailscale update. Notifications are off by default.
+
+```yaml
+notifications:
+  enabled: true
+  provider: generic # generic | ntfy | discord
+  url: "https://hooks.example.com/headplane"
+  events: [pending_registration, pending_route, expiring_node, outdated_node]
+  reminders: true
+  expiry_days: 7
+  reminder_interval_hours: 6
+```
+
+- `provider: generic` posts JSON `{ event, title, message, details, timestamp }`.
+- `provider: ntfy` posts the message body to the topic URL with a `Title` header.
+- `provider: discord` posts `{ content }` to a Discord webhook URL.
+- Pending items are detected from the existing live-store event stream; no
+  polling daemon is added. Each item or node state is sent once and recorded in
+  `notification_state`, so restarts do not repeat it.
+- Notifications need `headscale.api_key` to be configured.
+
+## Public status page
+
+An optional read-only status page shows aggregate tailnet health without a
+login. It is served at `/status/<token>` and returns 404 unless
+`status_page.enabled` is true and the token matches.
+
+```yaml
+status_page:
+  enabled: true
+  token: "a-long-random-unlisted-token"
+```
+
+The page shows node count, online count, expired and expiring-soon counts,
+Headscale version and health, and DERP region and relay counts. It never shows
+device names, addresses, or keys.
+
 ## Environment Variables
 
 It is also possible to override the configuration file using environment variables.

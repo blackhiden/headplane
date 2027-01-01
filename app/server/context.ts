@@ -25,7 +25,9 @@ import {
   usersResource,
 } from "./headscale/live-store";
 import { type AgentManager, createAgentManager } from "./hp-agent";
+import { createNotificationService } from "./notifications";
 import { createOidcService, type OidcService } from "./oidc/provider";
+import { createPolicyHistoryService } from "./policy-history";
 import { createRejectedRouteService } from "./rejected-routes";
 import { createAuthService, type Principal } from "./web/auth";
 import { createJwtAuthService, type JwtAuthService } from "./web/jwt-auth";
@@ -45,7 +47,9 @@ export const headscaleLiveStoreContext = createContext<AppContext["hsLive"]>();
 export const integrationContext = createContext<AppContext["integration"]>();
 export const localAdminContext = createContext<AppContext["localAdmin"]>();
 export const jwtAuthContext = createContext<AppContext["jwtAuth"]>();
+export const notificationsContext = createContext<AppContext["notifications"]>();
 export const oidcContext = createContext<AppContext["oidc"]>();
+export const policyHistoryContext = createContext<AppContext["policyHistory"]>();
 export const rejectedRoutesContext = createContext<AppContext["rejectedRoutes"]>();
 export const requestApiContext = createContext<AppContext["apiForRequest"]>();
 
@@ -57,6 +61,7 @@ export async function createAppContext(config: HeadplaneConfig) {
   const annotations = createAnnotationService(db);
   const rejectedRoutes = createRejectedRouteService(db);
   const audit = createAuditService(db);
+  const policyHistory = createPolicyHistoryService(db);
   const headscale = await createHeadscale({
     url: config.headscale.url,
     certPath: config.headscale.tls_cert_path,
@@ -113,6 +118,12 @@ export async function createAppContext(config: HeadplaneConfig) {
     pendingRegistrationsResource,
     pendingRoutesResource,
   ]);
+  const notifications = createNotificationService({
+    config: config.notifications,
+    db,
+    liveStore: hsLive,
+    api: headscaleApiKey ? headscale.client(headscaleApiKey) : undefined,
+  });
   const hs = await loadHeadscaleConfig(
     config.headscale.config_path,
     config.headscale.dns_records_path,
@@ -123,6 +134,7 @@ export async function createAppContext(config: HeadplaneConfig) {
   const disposers: Array<() => Promise<void> | void> = [
     () => auth.stop(),
     () => hsLive.dispose(),
+    () => notifications.dispose(),
     () => headscale.dispose(),
   ];
   if (agents.state === "enabled") {
@@ -139,6 +151,7 @@ export async function createAppContext(config: HeadplaneConfig) {
 
   function startServices() {
     auth.start();
+    notifications.start();
   }
 
   async function dispose() {
@@ -163,7 +176,9 @@ export async function createAppContext(config: HeadplaneConfig) {
     agents,
     auth,
     localAdmin,
+    notifications,
     oidc,
+    policyHistory,
     rejectedRoutes,
     hsLive,
     hs,
@@ -226,7 +241,9 @@ export function createRouterContext(ctx: AppContext) {
   context.set(headscaleLiveStoreContext, ctx.hsLive);
   context.set(integrationContext, ctx.integration);
   context.set(localAdminContext, ctx.localAdmin);
+  context.set(notificationsContext, ctx.notifications);
   context.set(oidcContext, ctx.oidc);
+  context.set(policyHistoryContext, ctx.policyHistory);
   context.set(rejectedRoutesContext, ctx.rejectedRoutes);
   context.set(requestApiContext, ctx.apiForRequest);
   return context;

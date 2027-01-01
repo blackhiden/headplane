@@ -1,6 +1,6 @@
 import pino from "pino";
 
-type Category = "server" | "config" | "agent" | "api" | "auth" | "sse";
+type Category = "server" | "config" | "agent" | "api" | "auth" | "sse" | "notifications";
 type Level = "info" | "warn" | "error" | "debug";
 
 interface Logger extends Record<

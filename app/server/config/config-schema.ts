@@ -182,6 +182,40 @@ const partialUserConfig = type({
   avatar: avatarType,
 });
 
+// Outbound notifications for pending approvals and node reminders. The URL is
+// treated as a secret (it can embed webhook tokens) and is not sent to clients.
+const notificationsConfig = type({
+  enabled: "boolean = false",
+  provider: '"generic" | "ntfy" | "discord" = "generic"',
+  url: "string.url?",
+  events: "string[]?",
+  reminders: "boolean = false",
+  expiry_days: "number.integer = 7",
+  reminder_interval_hours: "number.integer = 6",
+});
+
+const partialNotificationsConfig = type({
+  enabled: "boolean?",
+  provider: '"generic" | "ntfy" | "discord"?',
+  url: "string.url?",
+  events: "string[]?",
+  reminders: "boolean?",
+  expiry_days: "number.integer?",
+  reminder_interval_hours: "number.integer?",
+});
+
+// Read-only public status page served under `/status/<token>`. The token is
+// an optional unlisted path segment; no other route exposes the summary.
+const statusPageConfig = type({
+  enabled: "boolean = false",
+  token: "string?",
+});
+
+const partialStatusPageConfig = type({
+  enabled: "boolean?",
+  token: "string?",
+});
+
 const oidcConfig = type({
   enabled: "boolean = true",
   issuer: "string.url",
@@ -309,6 +343,8 @@ export const headplaneConfig = type({
   user: userConfig.optional(),
   oidc: oidcConfig.optional(),
   integration: integrationConfig.optional(),
+  notifications: notificationsConfig.optional(),
+  status_page: statusPageConfig.optional(),
 }).onDeepUndeclaredKey("delete");
 
 export const partialHeadplaneConfig = type({
@@ -318,6 +354,8 @@ export const partialHeadplaneConfig = type({
   user: partialUserConfig.optional(),
   oidc: partialOidcConfig.optional(),
   integration: partialIntegrationConfig.optional(),
+  notifications: partialNotificationsConfig.optional(),
+  status_page: partialStatusPageConfig.optional(),
 });
 
 export type HeadplaneConfig = typeof headplaneConfig.infer;

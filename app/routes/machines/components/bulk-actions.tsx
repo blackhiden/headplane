@@ -1,4 +1,4 @@
-import { Plus, TagsIcon, TimerOff, Trash2, X } from "lucide-react";
+import { Check, Plus, Route, TagsIcon, TimerOff, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
@@ -17,9 +17,11 @@ interface BulkActionsProps {
   existingTags?: string[];
   policyTags?: string[];
   writable: boolean;
+  canApprove?: boolean;
+  canApproveRoutes?: boolean;
 }
 
-type Modal = "expire" | "delete" | "tags" | null;
+type Modal = "approve" | "approve_routes" | "expire" | "delete" | "tags" | null;
 
 export default function BulkActions({
   selectedIds,
@@ -27,6 +29,8 @@ export default function BulkActions({
   existingTags,
   policyTags,
   writable,
+  canApprove = true,
+  canApproveRoutes = true,
 }: BulkActionsProps) {
   const fetcher = useFetcher<ActionResult>();
   const submittingRef = useRef(false);
@@ -74,6 +78,18 @@ export default function BulkActions({
           {count} {count === 1 ? "machine" : "machines"} selected
         </p>
         <div className="flex items-center gap-2">
+          {canApprove ? (
+            <Button disabled={!writable} onClick={() => setModal("approve")} variant="light">
+              <Check className="h-4 w-4" />
+              Approve
+            </Button>
+          ) : null}
+          {canApproveRoutes ? (
+            <Button disabled={!writable} onClick={() => setModal("approve_routes")} variant="light">
+              <Route className="h-4 w-4" />
+              Approve routes
+            </Button>
+          ) : null}
           <Button disabled={!writable} onClick={() => setModal("expire")} variant="light">
             <TimerOff className="h-4 w-4" />
             Expire
@@ -96,6 +112,61 @@ export default function BulkActions({
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
+
+      <Dialog
+        isOpen={modal === "approve"}
+        onOpenChange={(open) => {
+          if (!open && submittingRef.current) return;
+          setModal(open ? "approve" : null);
+        }}
+      >
+        <DialogPanel
+          isDisabled={fetcher.state !== "idle"}
+          isPending={fetcher.state !== "idle"}
+          onSubmit={(event) => {
+            event.preventDefault();
+            submittingRef.current = true;
+            fetcher.submit(new FormData(event.currentTarget), { method: "POST" });
+          }}
+        >
+          <Title>
+            Approve {count} {count === 1 ? "machine" : "machines"}
+          </Title>
+          <Text>
+            Unapproved machines will be allowed to join the tailnet. Machines that are already
+            approved are left unchanged.
+          </Text>
+          <input name="intent" type="hidden" value="batch_approve" />
+          <input name="node_ids" type="hidden" value={nodeIds} />
+        </DialogPanel>
+      </Dialog>
+
+      <Dialog
+        isOpen={modal === "approve_routes"}
+        onOpenChange={(open) => {
+          if (!open && submittingRef.current) return;
+          setModal(open ? "approve_routes" : null);
+        }}
+      >
+        <DialogPanel
+          isDisabled={fetcher.state !== "idle"}
+          isPending={fetcher.state !== "idle"}
+          onSubmit={(event) => {
+            event.preventDefault();
+            submittingRef.current = true;
+            fetcher.submit(new FormData(event.currentTarget), { method: "POST" });
+          }}
+        >
+          <Title>
+            Approve routes on {count} {count === 1 ? "machine" : "machines"}
+          </Title>
+          <Text>
+            Every subnet route and exit node advertised by the selected machines will be approved.
+          </Text>
+          <input name="intent" type="hidden" value="batch_approve_routes" />
+          <input name="node_ids" type="hidden" value={nodeIds} />
+        </DialogPanel>
+      </Dialog>
 
       <Dialog
         isOpen={modal === "expire"}

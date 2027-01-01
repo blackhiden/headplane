@@ -63,6 +63,20 @@ for file in \
   "app/routes/machines/components/attention-summary.tsx" \
   "app/routes/machines/components/software-overview.tsx" \
   "app/routes/machines/components/export-menu.tsx" \
+  "app/server/policy-history.ts" \
+  "app/server/notifications.ts" \
+  "app/server/status-page.ts" \
+  "app/utils/status-page.ts" \
+  "app/utils/cleanup.ts" \
+  "app/routes/status/page.tsx" \
+  "app/routes/acls/components/policy-history.tsx" \
+  "app/routes/acls/components/cleanup-report.tsx" \
+  "drizzle/20270101000000_add_policy_history/migration.sql" \
+  "drizzle/20270101000001_add_notification_state/migration.sql" \
+  "tests/unit/server/policy-history.test.ts" \
+  "tests/unit/server/notifications.test.ts" \
+  "tests/unit/utils/status-page.test.ts" \
+  "tests/unit/utils/cleanup.test.ts" \
   "drizzle/20261221000000_add_rejected_routes/migration.sql" \
   "drizzle/20261231000000_add_headplane_settings/migration.sql" \
   "drizzle/20261218000000_add_resource_annotations/migration.sql" \
@@ -335,6 +349,49 @@ else
   fail "Node info is missing machine attention helpers ($ATTENTION_UTILS)"
 fi
 
+# 3k. Policy history, notifications, status page, bulk actions, and cleanup
+ACL_ACTION="app/routes/acls/acl-action.ts"
+if grep -q "policyHistory.record" "$ACL_ACTION" && grep -q "restore:" "$ACL_ACTION"; then
+  pass "ACL action records policy history and supports restore ($ACL_ACTION)"
+else
+  fail "ACL action is missing policy history recording or restore ($ACL_ACTION)"
+fi
+
+ACL_OVERVIEW="app/routes/acls/overview.tsx"
+if grep -q "PolicyHistory" "$ACL_OVERVIEW" && grep -q "CleanupReport" "$ACL_OVERVIEW"; then
+  pass "ACL overview renders policy history and cleanup tabs ($ACL_OVERVIEW)"
+else
+  fail "ACL overview is missing policy history or cleanup tabs ($ACL_OVERVIEW)"
+fi
+
+CONTEXT_NOTIFICATIONS="app/server/context.ts"
+if grep -q "createNotificationService" "$CONTEXT_NOTIFICATIONS" && grep -q "createPolicyHistoryService" "$CONTEXT_NOTIFICATIONS" && grep -q "notifications.start()" "$CONTEXT_NOTIFICATIONS"; then
+  pass "Context wires policy history and notifications ($CONTEXT_NOTIFICATIONS)"
+else
+  fail "Context is missing policy history or notification wiring ($CONTEXT_NOTIFICATIONS)"
+fi
+
+MACHINE_ACTIONS_BULK="app/routes/machines/machine-actions.ts"
+if grep -q "batch_approve:" "$MACHINE_ACTIONS_BULK" && grep -q "batch_approve_routes:" "$MACHINE_ACTIONS_BULK"; then
+  pass "Machine actions support bulk approve and bulk route approval ($MACHINE_ACTIONS_BULK)"
+else
+  fail "Machine actions are missing bulk approve or bulk route approval ($MACHINE_ACTIONS_BULK)"
+fi
+
+BULK_ACTIONS="app/routes/machines/components/bulk-actions.tsx"
+if grep -q "batch_approve" "$BULK_ACTIONS" && grep -q "batch_approve_routes" "$BULK_ACTIONS"; then
+  pass "Bulk actions expose approve and approve routes ($BULK_ACTIONS)"
+else
+  fail "Bulk actions are missing approve or approve routes ($BULK_ACTIONS)"
+fi
+
+STATUS_ROUTE="app/routes/status/page.tsx"
+if grep -q "isStatusTokenValid" "$STATUS_ROUTE" && grep -q "buildStatusSummary" "$STATUS_ROUTE"; then
+  pass "Public status route validates its token and builds an aggregate summary ($STATUS_ROUTE)"
+else
+  fail "Public status route is missing token validation or summary building ($STATUS_ROUTE)"
+fi
+
 # 4. Check Build Defines (vite.config.ts)
 VITE_CONFIG="vite.config.ts"
 if grep -q "__COMMIT_HASH__" "$VITE_CONFIG" && grep -q "__BUILD_TIME__" "$VITE_CONFIG"; then
@@ -379,6 +436,7 @@ if [ -f "$PRESERVATION_DOC" ]; then
       "pending-routes|app/routes/api/routes.ts;app/layout/pending-routes.tsx;pendingRoutesResource;Incoming route advertisement;v1/node/routes/pending;rejected_routes;machine.route_reject"
       "profile-settings|app/server/headplane-settings.ts;headplane_settings;resolveHeadplaneSettings;20261231000000_add_headplane_settings;headplaneSettingsContext"
       "machine-attention|app/utils/node-info.ts;app/utils/machine-overview.ts;app/utils/machine-export.ts;app/utils/machine-diagnostics.ts;app/components/tags/Attention.tsx;attention-summary.tsx;software-overview.tsx;export-menu.tsx"
+      "medium-value-lightweight|app/server/policy-history.ts;app/server/notifications.ts;app/server/status-page.ts;app/utils/status-page.ts;app/utils/cleanup.ts;app/routes/status/page.tsx;policy_history;notification_state;batch_approve;batch_approve_routes;status_page;notifications"
     )
 
     for entry in "${feature_entries[@]}"; do

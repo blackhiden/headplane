@@ -2,6 +2,11 @@
 
 ## Changes
 
+- The **Access Control** page now keeps a **History** of saved policy versions in Headplane's SQLite database, with an optional note on each save. The History tab lists versions, compares any version with the current policy, and restores a previous version (recorded as a new history entry).
+- The **Access Control** page has a **Cleanup** tab that reports machines using undeclared tags, tags with no owner, unused groups, and machines with no expiry, with links to the machine pages and the Tags & Groups editor.
+- Optional outbound notifications (`notifications` in `config.yaml`) send a message when a pending registration or route appears and, with `reminders: true`, when nodes are expiring soon or need a Tailscale update. Messages go to a generic JSON webhook, ntfy, or Discord webhook; each item is sent once and tracked in `notification_state`.
+- An optional read-only public status page (`status_page` in `config.yaml`) is served at `/status/<token>` with aggregate tailnet health: node and online counts, expired and expiring-soon counts, Headscale version and health, and DERP region/relay counts. It never shows device names, addresses, or keys.
+- The **Machines** bulk selection now has **Approve** (unapproved machines) and **Approve routes** (all advertised subnet and exit routes) actions alongside expire, delete, and tags.
 - The **Machines** page now flags machines that need attention — a needed Tailscale update, an expiring key, an unapproved device, or a Headscale health check problem — with badges, an **Attention** filter, and a summary card that counts each. A **Software overview** lists machines per Tailscale version and operating system and how many are behind the latest version.
 - The **Machines** page can export the current machine list as CSV or JSON, including the owner, addresses, OS, version, tags, routes, custom groups, note, and last seen.
 - Each machine page has a **Copy diagnostics** button that copies a summary of the version, OS, expiry, routes, problems, and endpoints to the clipboard, without keys.

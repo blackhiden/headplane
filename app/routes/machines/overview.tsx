@@ -381,6 +381,15 @@ export default function Page({ loaderData }: Route.ComponentProps) {
     setSelectedIds(new Set());
   }, []);
 
+  const selectedNodes = useMemo(
+    () => loaderData.populatedNodes.filter((node) => selectedIds.has(node.id)),
+    [loaderData.populatedNodes, selectedIds],
+  );
+  const canApprove = selectedNodes.some((node) => node.approved === false);
+  const canApproveRoutes = selectedNodes.some((node) =>
+    node.availableRoutes.some((route) => !node.approvedRoutes.includes(route)),
+  );
+
   // Deleted machines drop out of the list; don't keep them selected.
   useEffect(() => {
     const visible = new Set(filteredAndSortedNodes.map((n) => n.id));
@@ -504,6 +513,8 @@ export default function Page({ loaderData }: Route.ComponentProps) {
         </span>
       </div>
       <BulkActions
+        canApprove={canApprove}
+        canApproveRoutes={canApproveRoutes}
         existingTags={loaderData.existingTags}
         onClear={clearSelection}
         policyTags={loaderData.policyTags}

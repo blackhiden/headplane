@@ -53,6 +53,21 @@ describe("Headscale node routes API", () => {
       makeNodeApi(transport, capabilities, "api-key").listPendingRoutes(),
     ).resolves.toEqual([]);
   });
+
+  test("approves a node through the v0 approval endpoint", async () => {
+    const { calls, transport } = createTransportRecorder();
+
+    await makeNodeApi(transport, capabilities, "api-key").approve("42");
+
+    expect(calls).toEqual([
+      {
+        method: "PUT",
+        path: "headscale/v0/nodes/42/approval",
+        apiKey: "api-key",
+        body: { approved: true },
+      },
+    ]);
+  });
 });
 
 describe("pendingRoutesSupported capability", () => {
@@ -63,5 +78,16 @@ describe("pendingRoutesSupported capability", () => {
 
   test("is disabled for upstream releases", () => {
     expect(capabilitiesFor(parseServerVersion("v0.29.0")).pendingRoutesSupported).toBe(false);
+  });
+});
+
+describe("nodeApprovalSupported capability", () => {
+  test("is enabled for the fork and unknown builds", () => {
+    expect(capabilitiesFor(parseServerVersion("v1.1.16")).nodeApprovalSupported).toBe(true);
+    expect(capabilitiesFor(parseServerVersion("dev")).nodeApprovalSupported).toBe(true);
+  });
+
+  test("is disabled for upstream releases", () => {
+    expect(capabilitiesFor(parseServerVersion("v0.29.0")).nodeApprovalSupported).toBe(false);
   });
 });

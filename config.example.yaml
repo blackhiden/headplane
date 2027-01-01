@@ -377,3 +377,26 @@ integration:
 #   # of custom hinting.
 #   extra_params:
 #     prompt: "select_account" # Example: force account selection on Google
+
+# Optional outbound notifications for pending approvals and node reminders.
+# notifications:
+#   enabled: false
+#   # generic posts JSON, ntfy posts the message body, discord posts { content }.
+#   provider: "generic"
+#   # Webhook URL or ntfy topic URL. Required for notifications to send.
+#   url: "https://hooks.example.com/headplane"
+#   # Subset of pending_registration, pending_route, expiring_node, outdated_node.
+#   events:
+#     - "pending_registration"
+#     - "pending_route"
+#     - "expiring_node"
+#     - "outdated_node"
+#   # Run the scheduled expiry and Tailscale update reminder check.
+#   reminders: false
+#   expiry_days: 7
+#   reminder_interval_hours: 6
+
+# Optional read-only public status page served at /status/<token>.
+# status_page:
+#   enabled: false
+#   token: "a-long-random-unlisted-token"

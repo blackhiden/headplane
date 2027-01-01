@@ -1,11 +1,22 @@
-import { Construction, Eye, FileX, FlaskConical, Pencil, Shield, TagsIcon } from "lucide-react";
+import {
+  Construction,
+  Eye,
+  FileX,
+  FlaskConical,
+  History,
+  Pencil,
+  Shield,
+  TagsIcon,
+  Wrench,
+} from "lucide-react";
 import type { ReactNode } from "react";
-import { Suspense, lazy, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { isRouteErrorResponse, useFetcher } from "react-router";
 
 import Button from "~/components/button";
 import Callout from "~/components/callout";
 import Code from "~/components/code";
+import Input from "~/components/input";
 import Link from "~/components/link";
 import PageError, { ErrorState } from "~/components/page-error";
 import PageHeader from "~/components/page-header";
@@ -24,7 +35,9 @@ import { toastClientAction } from "~/utils/toast";
 import type { Route } from "./+types/overview";
 import { aclAction } from "./acl-action";
 import { aclLoader } from "./acl-loader";
+import CleanupReport from "./components/cleanup-report";
 import Fallback from "./components/fallback";
+import PolicyHistory from "./components/policy-history";
 import RulesEditor from "./components/rules-editor";
 import TagsGroupsEditor from "./components/tags-groups-editor";
 
@@ -40,10 +53,12 @@ export const action = aclAction;
 export const clientAction = toastClientAction;
 
 export default function Page({
-  loaderData: { access, writable, canEditGrants, policy, users, tagUsage },
+  loaderData: { access, writable, canEditGrants, policy, users, tagUsage, cleanup, history },
 }: Route.ComponentProps) {
   const [codePolicy, setCodePolicy] = useState(policy);
   const [savedPolicy, setSavedPolicy] = useState(policy);
+  const [tab, setTab] = useState("rules");
+  const [note, setNote] = useState("");
   if (savedPolicy !== policy) {
     setSavedPolicy(policy);
     setCodePolicy(policy);
@@ -51,6 +66,12 @@ export default function Page({
 
   const fetcher = useFetcher<ActionResult>();
   const disabled = !access || !writable; // Disable if no permission or not writable
+
+  useEffect(() => {
+    if (fetcher.data?.ok) {
+      setNote("");
+    }
+  }, [fetcher.data]);
 
   const parsed = useMemo(() => parsePolicy(codePolicy), [codePolicy]);
   const sources = useMemo(
@@ -134,7 +155,12 @@ export default function Page({
           {fetcher.data.errors.form ?? fetcher.data.errors.policy}
         </Callout>
       )}
-      <Tabs className="mb-4" label="ACL Editor" defaultValue="rules">
+      <Tabs
+        className="mb-4"
+        label="ACL Editor"
+        onValueChange={(value) => setTab(String(value))}
+        value={tab}
+      >
         <TabsList>
           <TabsTab value="rules">
             <div className="flex items-center gap-2">
@@ -164,6 +190,18 @@ export default function Page({
             <div className="flex items-center gap-2">
               <FlaskConical className="p-1" />
               <span>Preview rules</span>
+            </div>
+          </TabsTab>
+          <TabsTab value="history">
+            <div className="flex items-center gap-2">
+              <History className="p-1" />
+              <span>History</span>
+            </div>
+          </TabsTab>
+          <TabsTab value="cleanup">
+            <div className="flex items-center gap-2">
+              <Wrench className="p-1" />
+              <span>Cleanup</span>
             </div>
           </TabsTab>
         </TabsList>
@@ -209,7 +247,22 @@ export default function Page({
             </p>
           </div>
         </TabsPanel>
+        <TabsPanel value="history">
+          <PolicyHistory currentPolicy={policy} disabled={disabled} entries={history} />
+        </TabsPanel>
+        <TabsPanel value="cleanup">
+          <CleanupReport onOpenTags={() => setTab("tags")} report={cleanup} />
+        </TabsPanel>
       </Tabs>
+      <div className="mb-3 flex flex-wrap items-end gap-3">
+        <Input
+          className="w-full max-w-sm"
+          label="Version note (optional)"
+          onChange={setNote}
+          placeholder="What changed in this policy?"
+          value={note}
+        />
+      </div>
       <Button
         className="mr-2"
         disabled={
@@ -221,7 +274,7 @@ export default function Page({
         }
         pending={fetcher.state !== "idle"}
         onClick={() => {
-          fetcher.submit({ intent: "save", policy: codePolicy }, { method: "POST" });
+          fetcher.submit({ intent: "save", policy: codePolicy, note }, { method: "POST" });
         }}
         variant="primary"
       >
