@@ -2,6 +2,9 @@
 
 ## Changes
 
+- The **Machines** page now flags machines that need attention — a needed Tailscale update, an expiring key, an unapproved device, or a Headscale health check problem — with badges, an **Attention** filter, and a summary card that counts each. A **Software overview** lists machines per Tailscale version and operating system and how many are behind the latest version.
+- The **Machines** page can export the current machine list as CSV or JSON, including the owner, addresses, OS, version, tags, routes, custom groups, note, and last seen.
+- Each machine page has a **Copy diagnostics** button that copies a summary of the version, OS, expiry, routes, problems, and endpoints to the clipboard, without keys.
 - Profile settings (username, display name, avatar, and theme) are now saved in Headplane's database instead of `config.yaml`, so they can be changed when the config file is read-only. On startup Headplane reads the saved values and falls back to the config file for any value that has not been saved.
 - The Profile Settings page now shows **User Information**, **Settings**, and **Change Password** in a single row of three equal columns that fills the page width, with **User Information** sized to its content.
 - Opening `/` now redirects to Headplane instead of showing a blank 404 page (closes [#738](https://github.com/tale/headplane/issues/738)).

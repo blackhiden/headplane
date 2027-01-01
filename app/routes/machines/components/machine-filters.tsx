@@ -27,6 +27,13 @@ const EXPIRY_OPTIONS = [
   { value: "never", label: "No expiry" },
 ] as const;
 
+const ATTENTION_OPTIONS = [
+  { value: "needs-update", label: "Needs update" },
+  { value: "expiring-soon", label: "Expiring soon" },
+  { value: "unapproved", label: "Unapproved" },
+  { value: "problems", label: "Has problems" },
+] as const;
+
 interface MachineFiltersProps {
   users: User[];
   populatedNodes: PopulatedNode[];
@@ -46,6 +53,7 @@ export function MachineFilters({
     filterRoute,
     filterOS,
     filterExpiry,
+    filterAttention,
     hasActiveFilters,
     setParam,
     clearFilters,
@@ -119,6 +127,12 @@ export function MachineFilters({
         onChange={(v) => setParam("expiry", v)}
         options={EXPIRY_OPTIONS}
         value={filterExpiry}
+      />
+      <FilterDropdown
+        label="Attention"
+        onChange={(v) => setParam("attention", v)}
+        options={ATTENTION_OPTIONS}
+        value={filterAttention}
       />
       {hasActiveFilters && (
         <button

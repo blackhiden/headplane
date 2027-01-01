@@ -35,4 +35,7 @@ export interface Machine {
   // Filled from the Headscale v0 node list when the server supports it.
   clientVersion?: string;
   os?: string;
+  problems?: string[];
+  updateAvailable?: boolean;
+  approved?: boolean;
 }

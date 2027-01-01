@@ -56,6 +56,13 @@ for file in \
   "app/types/PendingRoute.ts" \
   "app/server/rejected-routes.ts" \
   "app/server/headplane-settings.ts" \
+  "app/utils/machine-overview.ts" \
+  "app/utils/machine-export.ts" \
+  "app/utils/machine-diagnostics.ts" \
+  "app/components/tags/Attention.tsx" \
+  "app/routes/machines/components/attention-summary.tsx" \
+  "app/routes/machines/components/software-overview.tsx" \
+  "app/routes/machines/components/export-menu.tsx" \
   "drizzle/20261221000000_add_rejected_routes/migration.sql" \
   "drizzle/20261231000000_add_headplane_settings/migration.sql" \
   "drizzle/20261218000000_add_resource_annotations/migration.sql" \
@@ -306,6 +313,28 @@ else
   fail "Profile settings page is missing the settings service or 3-column layout ($PROFILE_ROUTE)"
 fi
 
+# 3j. Machine attention, inventory export, and diagnostics
+OVERVIEW_ATTENTION="app/routes/machines/overview.tsx"
+if grep -q "AttentionSummary" "$OVERVIEW_ATTENTION" && grep -q "SoftwareOverview" "$OVERVIEW_ATTENTION" && grep -q "ExportMenu" "$OVERVIEW_ATTENTION"; then
+  pass "Machines overview renders attention, software overview, and export ($OVERVIEW_ATTENTION)"
+else
+  fail "Machines overview is missing attention, software overview, or export ($OVERVIEW_ATTENTION)"
+fi
+
+MACHINE_DIAGNOSTICS="app/routes/machines/machine.tsx"
+if grep -q "formatMachineDiagnostics" "$MACHINE_DIAGNOSTICS" && grep -q "copyDiagnostics" "$MACHINE_DIAGNOSTICS"; then
+  pass "Machine detail page copies a diagnostic summary ($MACHINE_DIAGNOSTICS)"
+else
+  fail "Machine detail page is missing the diagnostics button ($MACHINE_DIAGNOSTICS)"
+fi
+
+ATTENTION_UTILS="app/utils/node-info.ts"
+if grep -q "needsUpdate" "$ATTENTION_UTILS" && grep -q "isExpiringSoon" "$ATTENTION_UTILS" && grep -q "ATTENTION_MATCH" "$ATTENTION_UTILS"; then
+  pass "Node info exposes machine attention helpers ($ATTENTION_UTILS)"
+else
+  fail "Node info is missing machine attention helpers ($ATTENTION_UTILS)"
+fi
+
 # 4. Check Build Defines (vite.config.ts)
 VITE_CONFIG="vite.config.ts"
 if grep -q "__COMMIT_HASH__" "$VITE_CONFIG" && grep -q "__BUILD_TIME__" "$VITE_CONFIG"; then
@@ -349,6 +378,7 @@ if [ -f "$PRESERVATION_DOC" ]; then
       "pending-registrations|app/routes/api/registrations.ts;app/layout/pending-registrations.tsx;pendingRegistrationsResource;Incoming authentication;v1/auth/pending;app/routes/util/live.ts;app/utils/live-data.tsx;Sending SSE event;needsRevalidateRef"
       "pending-routes|app/routes/api/routes.ts;app/layout/pending-routes.tsx;pendingRoutesResource;Incoming route advertisement;v1/node/routes/pending;rejected_routes;machine.route_reject"
       "profile-settings|app/server/headplane-settings.ts;headplane_settings;resolveHeadplaneSettings;20261231000000_add_headplane_settings;headplaneSettingsContext"
+      "machine-attention|app/utils/node-info.ts;app/utils/machine-overview.ts;app/utils/machine-export.ts;app/utils/machine-diagnostics.ts;app/components/tags/Attention.tsx;attention-summary.tsx;software-overview.tsx;export-menu.tsx"
     )
 
     for entry in "${feature_entries[@]}"; do

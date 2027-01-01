@@ -7,6 +7,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "~/components/menu";
 import MetadataDialog from "~/components/metadata-dialog";
 import { GroupChips, NotePreview } from "~/components/metadata-display";
 import StatusCircle from "~/components/status-circle";
+import { NeedsUpdateTag, ProblemsTag, UnapprovedTag } from "~/components/tags/Attention";
 import { ExitNodeTag } from "~/components/tags/ExitNode";
 import { ExpiryTag } from "~/components/tags/Expiry";
 import { HeadplaneAgentTag } from "~/components/tags/HeadplaneAgent";
@@ -19,7 +20,7 @@ import type { ResourceAnnotation } from "~/utils/annotations";
 import cn from "~/utils/cn";
 import { copyToClipboard } from "~/utils/copy";
 import * as hinfo from "~/utils/host-info";
-import { isNoExpiry, type PopulatedNode } from "~/utils/node-info";
+import { isExpiringSoon, isNoExpiry, needsUpdate, type PopulatedNode } from "~/utils/node-info";
 import { formatTimeDelta } from "~/utils/time";
 import toast from "~/utils/toast";
 import { getUserDisplayNameOrUsername, isTaggedDevicesUser } from "~/utils/user";
@@ -61,7 +62,10 @@ export default function MachineRow({
 }: Props) {
   const [metadataOpen, setMetadataOpen] = useState(false);
   const canEditMetadata = access === "full";
-  const uiTags = useMemo(() => uiTagsForNode(node, isAgent), [node, isAgent]);
+  const uiTags = useMemo(
+    () => uiTagsForNode(node, isAgent, latestVersion),
+    [node, isAgent, latestVersion],
+  );
 
   const ipOptions = useMemo(() => {
     if (magic) {
@@ -147,8 +151,14 @@ export default function MachineRow({
             <>
               <p className="flex items-center gap-x-1 leading-snug">
                 {hinfo.getTSVersion(node.hostInfo)}
-                {latestVersion && hinfo.isUpdateAvailable(node.hostInfo, latestVersion) ? (
-                  <Tooltip content={`Tailscale ${latestVersion} is available.`}>
+                {needsUpdate(node, latestVersion) ? (
+                  <Tooltip
+                    content={
+                      latestVersion
+                        ? `Tailscale ${latestVersion} is available.`
+                        : "A newer Tailscale client is available."
+                    }
+                  >
                     <span className="bg-warn-subtle text-warn inline-flex size-4 items-center justify-center rounded-full">
                       <ArrowUp
                         aria-label="Update available"
@@ -248,7 +258,7 @@ export default function MachineRow({
   );
 }
 
-export function uiTagsForNode(node: PopulatedNode, isAgent?: boolean) {
+export function uiTagsForNode(node: PopulatedNode, isAgent?: boolean, latestVersion?: string) {
   const uiTags: string[] = [];
   if (node.expired) {
     uiTags.push("expired");
@@ -256,6 +266,22 @@ export function uiTagsForNode(node: PopulatedNode, isAgent?: boolean) {
 
   if (!node.expired && isNoExpiry(node.expiry)) {
     uiTags.push("no-expiry");
+  }
+
+  if (isExpiringSoon(node)) {
+    uiTags.push("expiring-soon");
+  }
+
+  if (needsUpdate(node, latestVersion)) {
+    uiTags.push("needs-update");
+  }
+
+  if (node.approved === false) {
+    uiTags.push("unapproved");
+  }
+
+  if ((node.problems?.length ?? 0) > 0) {
+    uiTags.push("problems");
   }
 
   if (node.customRouting.exitRoutes.length > 0) {
@@ -299,6 +325,22 @@ export function mapTagsToComponents(node: PopulatedNode, uiTags: string[]) {
       case "expired":
       case "no-expiry": {
         return <ExpiryTag expiry={node.expiry ?? undefined} key={tag} variant={tag} />;
+      }
+
+      case "expiring-soon": {
+        return <ExpiryTag expiry={node.expiry ?? undefined} key={tag} variant="expiring" />;
+      }
+
+      case "needs-update": {
+        return <NeedsUpdateTag key={tag} />;
+      }
+
+      case "unapproved": {
+        return <UnapprovedTag key={tag} />;
+      }
+
+      case "problems": {
+        return <ProblemsTag key={tag} problems={node.problems ?? []} />;
       }
 
       case "tailscale-ssh": {

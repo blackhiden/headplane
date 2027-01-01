@@ -644,6 +644,56 @@ See `SCHEMA.md` (table 8) and `CHANGELOG.md` for documentation.
 
 <!-- HEADPLANE-FORK-FEATURE:END profile-settings -->
 
+<!-- HEADPLANE-FORK-FEATURE:START machine-attention -->
+
+### 15. Machine Attention, Inventory Export, and Diagnostics
+
+**Status:** Critical fork feature — DO NOT REMOVE
+
+The Machines page surfaces machine attention from the Headscale v0 node API
+(`problems`, `updateAvailable`, `approved`, `expiry`), summarises machines by
+Tailscale version and OS, exports the machine inventory, and copies a
+non-secret diagnostic summary. Everything is client-side data shaping over the
+existing machines loader; no schema or agent change is required.
+
+- **Location & Key Files:**
+  - `app/server/headscale/api/resources/nodes.ts` — `fetchClientInfo` also
+    carries `problems`, `updateAvailable`, and `approved` from the v0 nodes.
+  - `app/types/Machine.ts` — optional `problems`, `updateAvailable`, `approved`.
+  - `app/utils/node-info.ts` — `needsUpdate`, `isExpiringSoon`, `isUnapproved`,
+    `hasProblems`, `needsAttention`, and `ATTENTION_MATCH`.
+  - `app/utils/machine-overview.ts` — `countTailscaleVersions` and
+    `countOperatingSystems`.
+  - `app/utils/machine-export.ts` — `buildInventoryRows`, `toCsv`, `toJson`.
+  - `app/utils/machine-diagnostics.ts` — `formatMachineDiagnostics`.
+  - `app/components/tags/Attention.tsx` — `NeedsUpdateTag`, `UnapprovedTag`,
+    `ProblemsTag`.
+  - `app/routes/machines/components/attention-summary.tsx` — `AttentionSummary`.
+  - `app/routes/machines/components/software-overview.tsx` —
+    `SoftwareOverview`.
+  - `app/routes/machines/components/export-menu.tsx` — `ExportMenu`.
+  - `app/routes/machines/components/machine-row.tsx` — attention badges via
+    `uiTagsForNode` and the update arrow via `needsUpdate`.
+  - `app/routes/machines/hooks/use-machine-filter-params.ts` and
+    `app/routes/machines/components/machine-filters.tsx` — the `attention`
+    filter parameter.
+  - `app/routes/machines/overview.tsx` — renders the summary cards and exports
+    the filtered machines.
+  - `app/routes/machines/machine.tsx` — **Copy diagnostics** button and the
+    `Problems` attribute.
+  - `tests/unit/utils/node-info.test.ts`, `machine-overview.test.ts`,
+    `machine-export.test.ts`, `machine-diagnostics.test.ts`;
+    `tests/component/attention-summary.test.tsx`.
+- **Protection:** `pnpm run check:fork` verifies the files above, the overview
+  integration (`AttentionSummary`, `SoftwareOverview`, `ExportMenu`), and the
+  detail integration (`formatMachineDiagnostics`).
+- **Restoration:** If removed, restore the files above from the last known good
+  commit and re-apply the machine filter, overview, row, and detail wiring.
+
+See `docs/SPECIFICATION.md` (FR-2.11) and `CHANGELOG.md` for documentation.
+
+<!-- HEADPLANE-FORK-FEATURE:END machine-attention -->
+
 ## Merge Preservation Strategy
 
 ### Before Merging

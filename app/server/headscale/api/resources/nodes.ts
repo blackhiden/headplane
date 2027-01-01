@@ -55,6 +55,9 @@ export function makeNodeApi(
   interface ClientInfo {
     clientVersion: string;
     os: string;
+    problems: string[];
+    updateAvailable?: boolean;
+    approved?: boolean;
   }
 
   async function fetchClientInfo(): Promise<Map<string, ClientInfo>> {
@@ -63,7 +66,14 @@ export function makeNodeApi(
 
     do {
       const page = await transport.request<{
-        nodes?: Array<{ nodeKey?: string; clientVersion?: string; os?: string }>;
+        nodes?: Array<{
+          nodeKey?: string;
+          clientVersion?: string;
+          os?: string;
+          problems?: string[];
+          updateAvailable?: boolean;
+          approved?: boolean;
+        }>;
         nextPageToken?: string;
       }>({
         method: "GET",
@@ -77,6 +87,9 @@ export function makeNodeApi(
           info.set(node.nodeKey, {
             clientVersion: node.clientVersion ?? "",
             os: node.os ?? "",
+            problems: node.problems ?? [],
+            updateAvailable: node.updateAvailable,
+            approved: node.approved,
           });
         }
       }
@@ -108,6 +121,9 @@ export function makeNodeApi(
           ...node,
           clientVersion: info.clientVersion || node.clientVersion,
           os: info.os || node.os,
+          problems: info.problems,
+          updateAvailable: info.updateAvailable,
+          approved: info.approved,
         };
       });
     },

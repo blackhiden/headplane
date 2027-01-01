@@ -1,3 +1,4 @@
+import { ClipboardCopy } from "lucide-react";
 import { useMemo, useState } from "react";
 import { data } from "react-router";
 
@@ -18,11 +19,14 @@ import {
   requestApiContext,
 } from "~/server/context";
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
+import { latestTailscaleVersion } from "~/server/tailscale-release";
 import { Capabilities } from "~/server/web/roles";
 import { resolveHeadscaleUser, resolveMachineAnnotation } from "~/utils/annotations";
+import { copyToClipboard } from "~/utils/copy";
 import { getOSInfo, getTSVersion } from "~/utils/host-info";
+import { formatMachineDiagnostics } from "~/utils/machine-diagnostics";
 import { extractTagOwnerTags, isNoExpiry, mapNodes, sortAssignableTags } from "~/utils/node-info";
-import { toastClientAction } from "~/utils/toast";
+import toast, { toastClientAction } from "~/utils/toast";
 import { getUserDisplayName, isTaggedDevicesUser } from "~/utils/user";
 
 import type { Route } from "./+types/machine";
@@ -72,6 +76,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const supportsNodeOwnerChange = !headscale.capabilities.nodeOwnerIsImmutable;
   const supportsDisablingKeyExpiry = headscale.capabilities.keyExpiryCanBeDisabled;
   const agentSync = agents?.lastSync();
+  const latestVersion = agents ? latestTailscaleVersion() : undefined;
   const policy = policyResult.status === "fulfilled" ? policyResult.value.policy : undefined;
   const annotationService = context.get(annotationsContext);
   const owner = node.user && !isTaggedDevicesUser(node.user) ? node.user : undefined;
@@ -101,6 +106,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     existingTags: sortAssignableTags(nodes, policy),
     // `undefined` keeps the tag dialog from flagging every tag as undeclared.
     policyTags: extractTagOwnerTags(policy),
+    latestVersion,
     magic,
     node: enhancedNode,
     stats: stats?.[enhancedNode.nodeKey],
@@ -128,6 +134,7 @@ export default function Page({
     stats,
     existingTags,
     policyTags,
+    latestVersion,
     supportsNodeOwnerChange,
     supportsDisablingKeyExpiry,
   },
@@ -136,9 +143,18 @@ export default function Page({
   const [showMetadata, setShowMetadata] = useState(false);
 
   const uiTags = useMemo(() => {
-    const tags = uiTagsForNode(node, agent?.nodeKey === node.nodeKey);
+    const tags = uiTagsForNode(node, agent?.nodeKey === node.nodeKey, latestVersion);
     return tags;
-  }, [node, agent]);
+  }, [node, agent, latestVersion]);
+
+  async function copyDiagnostics() {
+    const copied = await copyToClipboard(formatMachineDiagnostics(node, stats));
+    toast(
+      copied
+        ? "Diagnostic summary copied to clipboard"
+        : "Copy failed. Please copy the diagnostic summary manually.",
+    );
+  }
 
   const { subnetApprovedRoutes, subnetWaitingRoutes, exitRoutes, exitApproved } =
     node.customRouting;
@@ -156,18 +172,24 @@ export default function Page({
       </nav>
       <PageHeader
         actions={
-          <MenuOptions
-            access={access}
-            existingTags={existingTags}
-            policyTags={policyTags}
-            isFullButton
-            magic={magic}
-            node={node}
-            onEditMetadata={access === "full" ? () => setShowMetadata(true) : undefined}
-            users={users}
-            supportsNodeOwnerChange={supportsNodeOwnerChange}
-            supportsDisablingKeyExpiry={supportsDisablingKeyExpiry}
-          />
+          <>
+            <Button onClick={copyDiagnostics}>
+              <ClipboardCopy className="size-4" />
+              Copy diagnostics
+            </Button>
+            <MenuOptions
+              access={access}
+              existingTags={existingTags}
+              policyTags={policyTags}
+              isFullButton
+              magic={magic}
+              node={node}
+              onEditMetadata={access === "full" ? () => setShowMetadata(true) : undefined}
+              users={users}
+              supportsNodeOwnerChange={supportsNodeOwnerChange}
+              supportsDisablingKeyExpiry={supportsDisablingKeyExpiry}
+            />
+          </>
         }
         description={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -271,6 +293,14 @@ export default function Page({
             name="Key expiry"
             value={!isNoExpiry(node.expiry) ? new Date(node.expiry!).toLocaleString() : "Never"}
           />
+          {node.problems && node.problems.length > 0 ? (
+            <Attribute
+              isMono
+              name="Problems"
+              tooltip="Headscale health checks this machine fails."
+              value={node.problems.join("\n")}
+            />
+          ) : undefined}
           <Attribute
             isMono
             name="ID"

@@ -72,6 +72,14 @@ functionality of the official Tailscale admin console.
   as a real-time popup for users with `write_machines`. The popup shows the
   route, machine, and owner details, and accepts or rejects the route. Rejected
   routes are remembered so they are not offered again. Decisions are audited.
+- **FR-2.11**: The Machines page flags machines that need attention — needing
+  a Tailscale client update, expiring soon, unapproved, or failing a Headscale
+  health check — with badges, an Attention filter, and a summary card. A
+  software overview counts machines by Tailscale version and operating system
+  and reports how many are behind the latest version. The current machine list
+  can be exported as CSV or JSON (owner, addresses, OS, version, tags, routes,
+  custom groups, note, last seen), and a machine page can copy a non-secret
+  diagnostic summary (version, OS, expiry, routes, problems, endpoints).
 
 ### FR-3: Users
 

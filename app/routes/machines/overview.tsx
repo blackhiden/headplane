@@ -29,6 +29,7 @@ import {
 import cn from "~/utils/cn";
 import { formatOS } from "~/utils/host-info";
 import {
+  ATTENTION_MATCH,
   extractTagOwnerTags,
   isNoExpiry,
   mapNodes,
@@ -38,10 +39,13 @@ import {
 import { getUserDisplayNameOrUsername, isTaggedDevicesUser } from "~/utils/user";
 
 import type { Route } from "./+types/overview";
+import AttentionSummary from "./components/attention-summary";
 import BulkActions from "./components/bulk-actions";
+import ExportMenu from "./components/export-menu";
 import { MachineFilters } from "./components/machine-filters";
 import MachineRow from "./components/machine-row";
 import { MachineSearch } from "./components/machine-search";
+import SoftwareOverview from "./components/software-overview";
 import NewMachine from "./dialogs/new";
 import { useMachineFilterParams } from "./hooks/use-machine-filter-params";
 import { machineAction } from "./machine-actions";
@@ -203,7 +207,9 @@ export default function Page({ loaderData }: Route.ComponentProps) {
     filterRoute,
     filterOS,
     filterExpiry,
+    filterAttention,
     hasActiveFilters,
+    setParam,
     clearFilters,
   } = useMachineFilterParams();
 
@@ -234,7 +240,9 @@ export default function Page({ loaderData }: Route.ComponentProps) {
         (filterStatus === null || STATUS_MATCH[filterStatus](node)) &&
         (filterRoute === null || ROUTE_MATCH[filterRoute](node)) &&
         (filterOS === null || formatOS(node.hostInfo?.OS) === filterOS) &&
-        (filterExpiry === null || EXPIRY_MATCH[filterExpiry](node)),
+        (filterExpiry === null || EXPIRY_MATCH[filterExpiry](node)) &&
+        (filterAttention === null ||
+          ATTENTION_MATCH[filterAttention](node, loaderData.latestVersion)),
     );
 
     nodes = [...nodes].toSorted((a, b) => {
@@ -325,6 +333,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
     filterRoute,
     filterOS,
     filterExpiry,
+    filterAttention,
     sortField,
     sortDirection,
   ]);
@@ -394,6 +403,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
     filterRoute,
     filterOS,
     filterExpiry,
+    filterAttention,
   ]);
 
   const scanQRClassName = cn(
@@ -458,6 +468,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
           </p>
         </div>
         <div className="flex gap-3">
+          <ExportMenu annotations={loaderData.annotations} nodes={filteredAndSortedNodes} />
           <Link to="/machines/scan-qr" className={scanQRClassName}>
             <QrCode className="h-4 w-4" />
             Scan QR
@@ -469,6 +480,16 @@ export default function Page({ loaderData }: Route.ComponentProps) {
           />
         </div>
       </div>
+      <AttentionSummary
+        active={filterAttention}
+        latestVersion={loaderData.latestVersion}
+        nodes={loaderData.populatedNodes}
+        onSelect={(filter) => setParam("attention", filter)}
+      />
+      <SoftwareOverview
+        latestVersion={loaderData.latestVersion}
+        nodes={loaderData.populatedNodes}
+      />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <MachineSearch initialQuery={searchQuery} key={key} onSearch={search} />
         <MachineFilters

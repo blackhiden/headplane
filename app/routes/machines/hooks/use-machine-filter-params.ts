@@ -1,5 +1,7 @@
 import { useSearchParams } from "react-router";
 
+import type { AttentionFilter } from "~/utils/node-info";
+
 export interface MachineFilterParams {
   filterUser: string | null;
   filterTag: string | null;
@@ -8,6 +10,7 @@ export interface MachineFilterParams {
   filterRoute: "exit-node" | "subnet" | null;
   filterOS: string | null;
   filterExpiry: "expired" | "expiring" | "never" | null;
+  filterAttention: AttentionFilter | null;
   hasActiveFilters: boolean;
   setParam: (key: string, value: string | null) => void;
   clearFilters: () => void;
@@ -23,6 +26,7 @@ export function useMachineFilterParams(): MachineFilterParams {
   const filterRoute = searchParams.get("route") as MachineFilterParams["filterRoute"];
   const filterOS = searchParams.get("os");
   const filterExpiry = searchParams.get("expiry") as MachineFilterParams["filterExpiry"];
+  const filterAttention = searchParams.get("attention") as MachineFilterParams["filterAttention"];
 
   const hasActiveFilters =
     filterUser !== null ||
@@ -31,7 +35,8 @@ export function useMachineFilterParams(): MachineFilterParams {
     filterStatus !== null ||
     filterRoute !== null ||
     filterOS !== null ||
-    filterExpiry !== null;
+    filterExpiry !== null ||
+    filterAttention !== null;
 
   // Read from the window, since the router doesn't see `q` change while typing.
   const setParam = (key: string, value: string | null) => {
@@ -60,6 +65,7 @@ export function useMachineFilterParams(): MachineFilterParams {
     filterRoute,
     filterOS,
     filterExpiry,
+    filterAttention,
     hasActiveFilters,
     setParam,
     clearFilters,
